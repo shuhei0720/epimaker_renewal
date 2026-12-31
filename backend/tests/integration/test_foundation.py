@@ -119,6 +119,38 @@ def test_同一オリジンの更新系リクエストはOrigin検査を通る(c
     assert client.headers["origin"] == ORIGIN
 
 
+def _started_logs(caplog: pytest.LogCaptureFixture) -> list[dict]:
+    messages = [json.loads(record.getMessage()) for record in caplog.records]
+    return [message for message in messages if message.get("name") == "app.started"]
+
+
+def test_起動時に_本番かどうかとVercel上かどうかを記録する(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """接続元IPの決め方は Vercel 上かどうかで変わるので、ログで確かめられること。"""
+    on_vercel = Settings(
+        _env_file=None,
+        vercel="1",
+        vercel_env="production",
+        database_url="postgresql://user:db-password@host/db",
+        secret_key="k" * 48,
+        app_url="https://epimaker.example",
+    )
+    with caplog.at_level("INFO"):
+        create_app(on_vercel)
+    (started,) = _started_logs(caplog)
+    assert started["production"] is True
+    assert started["onVercel"] is True
+    assert "db-password" not in json.dumps(started)
+
+    caplog.clear()
+    with caplog.at_level("INFO"):
+        create_app(Settings(_env_file=None, app_env="development"))
+    (started,) = _started_logs(caplog)
+    assert started["production"] is False
+    assert started["onVercel"] is False
+
+
 def test_本番で必須の設定が欠けていると全APIが503になり値は返さない() -> None:
     settings = Settings(
         _env_file=None,

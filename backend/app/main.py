@@ -15,7 +15,7 @@ from app.features.sitemap.router import router as sitemap_router
 from app.features.users.admin_router import router as admin_router
 from app.features.users.router import router as users_router
 from app.lib.config import Settings, config_problems, config_warnings, get_settings
-from app.lib.logging import log_error, log_warn
+from app.lib.logging import log_error, log_info, log_warn
 from app.lib.request_context import install_request_context
 
 
@@ -33,6 +33,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     warnings = config_warnings(active)
     if warnings and active.is_production:
         log_warn("config.incomplete", missing=warnings)
+    # 接続元IPの決め方（回数制限の単位）は Vercel 上かどうかで変わる。どちらで動いているかを残す
+    log_info("app.started", production=active.is_production, onVercel=active.on_vercel)
     install_request_context(app, active, problems)
 
     routers = (

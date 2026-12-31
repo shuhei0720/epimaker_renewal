@@ -87,6 +87,17 @@ cd e2e && npm install && npm test
 
 ## Vercel にデプロイする
 
+### 現在の本番環境
+
+| 項目 | 内容 |
+| --- | --- |
+| URL | https://epimaker-renewal.vercel.app |
+| Vercel | プロジェクト `epimaker-renewal`（Hobby）。`main` へのプッシュで自動的にデプロイされる |
+| 関数のリージョン | `sin1`（シンガポール。データベースと同じ地域） |
+| データベース | Neon（PostgreSQL 16、シンガポール） |
+
+同じ構成をもう一度作るときの手順は、次のとおりです。
+
 ### 1. データベースを用意する
 
 無料枠のある PostgreSQL を1つ作ります（例：[Neon](https://neon.com/)）。接続文字列を2種類控えます。
@@ -98,6 +109,9 @@ cd e2e && npm install && npm test
 
 Vercel でこのリポジトリをインポートします。Root Directory はリポジトリのルートのままにします。
 `vercel.json` の `services` が、`frontend/` を画面として、`backend/` を API（Python の関数）として配置します。
+
+- Framework Preset は「Services」にします。
+- Settings → Functions の Function Region は、データベースと同じ地域にします。離れていると、API の応答がその往復の分だけ遅くなります（Neon には東京が無いので、どちらもシンガポールにしています）。
 
 ### 3. 環境変数を登録する
 
