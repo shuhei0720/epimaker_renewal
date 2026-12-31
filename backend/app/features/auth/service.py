@@ -150,11 +150,13 @@ def forgot_password(
     """会員の有無・送信の成否にかかわらず、呼び出し側は同じ応答を返す。"""
     pair = f"{email}|{ip}"
     _limit(db, "forgot:pair", pair, limit=1, window=timedelta(minutes=1), now=now)
-    # アドレスごとの枠（下の20回/日）を、他人が使い切って本人の再設定を止められないようにする。
-    # 1つの接続元が同じアドレスへ送れるのは1日5回まで。接続元の1時間の枠は戻るので、これが無いと
-    # 2時間かければ1つの接続元で使い切れてしまう。ここで断った分は、アドレスの枠を減らさない
-    _limit(db, "forgot:pair:day", pair, limit=5, window=timedelta(days=1), now=now)
+    # 数える順番に意味がある。前の上限で断った分は、後ろの枠を減らさない
+    # - 接続元（1時間）を先に数える：共有の接続元が混んでいただけの人を、1通も送らないまま
+    #   下の「1日5回」で締め出さない
+    # - 1つの接続元が同じアドレスへ送れるのは1日5回まで：アドレスごとの枠（20回/日）を、
+    #   1つの接続元が時間をかけて使い切り、本人の再設定を止めることを防ぐ
     _limit(db, "forgot:ip", ip, limit=10, window=timedelta(hours=1), now=now)
+    _limit(db, "forgot:pair:day", pair, limit=5, window=timedelta(days=1), now=now)
     by_address = rate_limit.hit(
         db, action="forgot:email", subject=email, limit=20, window=timedelta(days=1), now=now
     )
@@ -211,11 +213,7 @@ def update_password(
     verified_hash = user.password_hash
     users_service.verify_current_password(db, user, data.current_password, now=now)
     new_hash = hash_password(data.password, rounds=settings.bcrypt_rounds)
-    # 照合している間に再設定が済んでいたら、照合したのは古いパスワードなので通さない
-    # （締め出したはずの古いパスワードで、新しいパスワードを上書きさせない）
-    user = users_service.lock(db, user)
-    if user.password_hash != verified_hash:
-        raise field_error("current_password", users_service.WRONG_PASSWORD)
+    user = users_service.lock_after_password_check(db, user, verified_hash)
     users_service.set_password(user, new_hash)
     db.commit()
 

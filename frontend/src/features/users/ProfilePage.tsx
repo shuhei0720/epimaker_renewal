@@ -227,8 +227,7 @@ export function ProfilePage() {
   if (!user) return null;
   return (
     <Page title="アカウント">
-      {/* 会員が替わったら（別のタブでログインし直した場合）、入力欄ごと作り直して前の会員の入力を残さない */}
-      <div key={user.id} className="space-y-6">
+      <div className="space-y-6">
         <AccountSection user={user} />
         {user.has_password ? <PasswordSection /> : null}
       </div>

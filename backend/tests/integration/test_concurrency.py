@@ -284,6 +284,33 @@ def test_パスワード更新の途中で再設定が済んだら_古いパス�
         assert not verify_password("attacker-choice-1", saved.password_hash)
 
 
+def test_メールアドレス変更の途中で再設定が済んだら_古いパスワードでの変更は通らない(
+    committed_engine: Engine,
+) -> None:
+    """締め出したはずの古いパスワードでアドレスを書き換えられると、再設定で乗っ取られてしまう。"""
+    with Session(committed_engine) as setup:
+        member_id = make_user(setup, email="mine@example.com").id
+
+    with app_session(committed_engine) as changing, app_session(committed_engine) as resetting:
+        stale = changing.get(User, member_id)
+        assert stale is not None
+        fresh = resetting.get(User, member_id)
+        assert fresh is not None
+        users_service.set_password(fresh, hash_password("reset-by-owner-1", rounds=4))
+        resetting.commit()
+
+        with pytest.raises(AppError) as raised:
+            _change_email_in(changing, member_id, "attacker@example.com")
+
+    assert raised.value.status_code == 422
+    assert "current_password" in raised.value.errors
+    with Session(committed_engine) as check:
+        saved = check.get(User, member_id)
+        assert saved is not None
+        assert saved.email == "mine@example.com"
+        assert saved.email_verified_at is not None
+
+
 def test_SNSログインの途中でメール確認が済んだら_アドレスを外さず確認済みの会員に紐づける(
     committed_engine: Engine,
 ) -> None:

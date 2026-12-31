@@ -396,14 +396,16 @@
         "user": "commenter",
         "count": 101,
         "body": "まとめて入れたコメント"
-      }
+      },
+      "is_public": false
     },
     {
       "key": "comment_playground",
       "user": "commenter",
       "title": "コメントの練習場",
       "body": "コメントの追加と削除を試すためのエピソードです。",
-      "days_ago": 42
+      "days_ago": 42,
+      "is_public": false
     }
   ]
 }

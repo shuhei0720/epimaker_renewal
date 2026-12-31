@@ -183,6 +183,7 @@ def update_profile(
     if email_changed:
         if not policy.can_change_email(password_hash=user.password_hash):
             raise field_error("email", EMAIL_LOCKED)
+        verified_hash = user.password_hash
         verify_current_password(db, user, data.current_password, now=now)
         # 登録済みのアドレスを当てた回も数える（登録の有無を調べ続けられないようにする）
         change = rate_limit.hit(
@@ -196,6 +197,7 @@ def update_profile(
         if not change.allowed:
             raise rate_limited(retry_after=change.retry_after)
         _ensure_email_is_free(db, data.email, except_user_id=user.id)
+        user = lock_after_password_check(db, user, verified_hash)
 
     user.name = data.name
     user.bio = data.bio
@@ -212,6 +214,19 @@ def lock(db: Session, user: User) -> User:
     locked = repository.get_for_update(db, user.id)
     if locked is None:
         raise not_found()
+    return locked
+
+
+def lock_after_password_check(db: Session, user: User, verified_hash: str | None) -> User:
+    """現在のパスワードを照合したあと、書き込む直前に呼ぶ。
+
+    照合している間に再設定が済んでいたら、照合したのは古いパスワードなので通さない
+    （締め出したはずの古いパスワードで、パスワードやメールアドレスを書き換えさせない）。
+    途中でコミットするとロックが外れるので、回数を数える処理などはこの前に済ませておく。
+    """
+    locked = lock(db, user)
+    if locked.password_hash != verified_hash:
+        raise field_error("current_password", WRONG_PASSWORD)
     return locked
 
 

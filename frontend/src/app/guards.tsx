@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
 import { destinationAfterSignIn } from "../lib/safeNext.ts";
@@ -18,7 +19,9 @@ export function RequireUser({ children }: { children?: ReactNode }) {
   // ログイン状態を確かめられなかったときは、ログイン画面へ移さずエラーを出す（CM0-06）
   if (error) return <ErrorView error={error} />;
   if (!user) return <Navigate to={`/login?next=${next}`} replace />;
-  return children ?? <Outlet />;
+  // 会員が替わったら（別のタブでログインし直した場合）、中の画面を作り直す。
+  // 書きかけの入力を残すと、そのまま送信したときに別の会員の投稿・変更になってしまう
+  return <Fragment key={user.id}>{children ?? <Outlet />}</Fragment>;
 }
 
 // 利用開始済み（メール確認済み、またはSNS連携済み）が必要。まだなら確認待ち画面へ移す

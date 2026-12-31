@@ -83,8 +83,9 @@ class Settings(BaseSettings):
 def config_problems(settings: Settings) -> list[str]:
     """本番で動かしてはいけない設定の不備を、変数名だけで返す（値は返さない）。"""
     if not settings.is_production:
-        # 開発用の設定のまま、手元以外から届く場所に置かれた場合（.env.example を写しただけの
-        # サーバーなど）。誰でも知っている鍵で署名すると、任意の会員になりすませてしまう
+        # 開発用の設定のまま、APP_URL だけを公開用のURLに変えて置かれた場合。誰でも知っている鍵で
+        # 署名すると、任意の会員になりすませてしまう（APP_URL も手元のままなら、ここでは止まらない。
+        # その場合は Origin の検査で利用者のログインが通らないので、公開前に気づける）
         if not _is_local_url(settings.app_url) and _is_weak_key(settings.signing_key):
             return ["SECRET_KEY"]
         return []

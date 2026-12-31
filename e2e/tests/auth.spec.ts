@@ -168,6 +168,9 @@ test("別のタブで会員が替わったら、前の会員のデータを画�
   const profile = await context.newPage();
   await profile.goto("/profile");
   await expect(profile.getByLabel("名前")).toHaveValue(before.name);
+  const draft = await context.newPage();
+  await draft.goto("/episode/create");
+  await draft.getByLabel("■タイトル(必須)").fill("切替前の人の書きかけ");
 
   // 別のタブでログアウトし、別の会員でログインする
   const other = await context.newPage();
@@ -179,12 +182,14 @@ test("別のタブで会員が替わったら、前の会員のデータを画�
   await expect(other).toHaveURL(/\/episode$/);
 
   // 元のタブに戻る（タブが前面に出たときの合図を送る）
-  for (const tab of [page, profile]) {
+  for (const tab of [page, profile, draft]) {
     await tab.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
   }
   await expect(page.getByRole("navigation", { name: "メインメニュー" }).getByRole("button", { name: after.name })).toBeVisible();
   await expect(page.getByText(episode("switch_a_private").title)).toHaveCount(0);
   await expect(profile.getByLabel("名前")).toHaveValue(after.name);
+  // 書きかけを残すと、そのまま投稿したときに別の会員の投稿になってしまう
+  await expect(draft.getByLabel("■タイトル(必須)")).toHaveValue("");
 });
 
 test("ログイン状態を確かめられないときは、ログイン画面も出さずエラーを出す（CM0-06）", async ({ page }) => {

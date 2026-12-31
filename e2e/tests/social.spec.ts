@@ -98,6 +98,59 @@ test.describe("最終ページより先（CM0-03）", () => {
 test.describe("コメント（CM-01・CM-02）", () => {
   test.use({ storageState: stateOf("bob") });
 
+  test("投稿したコメントは、ほかの画面から戻ってきても出ている", async ({ page }) => {
+    const text = unique("戻っても残るコメント");
+    await page.goto("/episode");
+    const card = page.getByRole("article").filter({ hasText: episode("alice_public").title });
+    await card.getByRole("link", { name: episode("alice_public").title, exact: true }).click();
+    const comments = page.getByRole("region", { name: "コメント" });
+    await comments.getByPlaceholder("コメントを入力してください").fill(text);
+    await comments.getByRole("button", { name: "コメントする" }).click();
+    await expect(comments.getByRole("listitem").filter({ hasText: text })).toBeVisible();
+
+    // 読み直しをはさまずに、一覧へ移ってすぐ戻る
+    await page.goBack();
+    await expect(heading(page, "みんなのエピソード一覧")).toBeVisible();
+    await page.goForward();
+    await expect(comments.getByRole("listitem").filter({ hasText: text })).toBeVisible();
+  });
+
+  test("投稿すると名前つきで出る。自分のコメントだけ削除でき、消すと文言が出る", async ({ page }) => {
+    const text = unique("ボブのコメント");
+    await page.goto(`/episode/show/${episode("dave_public").id}`);
+    const comments = page.getByRole("region", { name: "コメント" });
+
+    // 他人のコメントには「削除する」が出ない
+    const others = comments.getByRole("listitem").filter({ hasText: "キャロルのコメントです。" });
+    await expect(others).toContainText(user("carol").name);
+    await expect(others.getByRole("button", { name: "削除する" })).toHaveCount(0);
+
+    await comments.getByPlaceholder("コメントを入力してください").fill(text);
+    await comments.getByRole("button", { name: "コメントする" }).click();
+    const mine = comments.getByRole("listitem").filter({ hasText: text });
+    await expect(mine).toContainText(user("bob").name);
+    await expect(comments.getByPlaceholder("コメントを入力してください")).toHaveValue("");
+
+    // 開き直しても残っている
+    await page.reload();
+    await expect(mine).toBeVisible();
+    await mine.getByRole("button", { name: "削除する" }).click();
+    await expect(page.getByText("コメントが削除されました")).toBeVisible();
+    await expect(mine).toHaveCount(0);
+  });
+
+  test("空のコメントは送れず、エラーが出る", async ({ page }) => {
+    await page.goto(`/episode/show/${episode("dave_public").id}`);
+    const comments = page.getByRole("region", { name: "コメント" });
+    await comments.getByRole("button", { name: "コメントする" }).click();
+    await expect(comments.getByText("コメントは必ず指定してください。")).toBeVisible();
+  });
+});
+
+// 件数を確かめているほかのテストに影響しないよう、作者だけが見られる専用のエピソードで試す
+test.describe("コメントの取り直し（CM-01・CM-02）", () => {
+  test.use({ storageState: stateOf("commenter") });
+
   test("101件あるときは「さらに表示」で残りが出る。取り直している間は押せない", async ({ page }) => {
     const target = episode("many_comments");
     const text = unique("多いところへのコメント");
@@ -151,54 +204,6 @@ test.describe("コメント（CM-01・CM-02）", () => {
     await comments.getByRole("button", { name: "コメントする" }).click();
     await expect(comments.getByRole("listitem").filter({ hasText: second })).toBeVisible();
     await expect(comments.getByRole("listitem").filter({ hasText: first })).toHaveCount(0);
-  });
-
-  test("投稿したコメントは、ほかの画面から戻ってきても出ている", async ({ page }) => {
-    const text = unique("戻っても残るコメント");
-    await page.goto("/episode");
-    const card = page.getByRole("article").filter({ hasText: episode("alice_public").title });
-    await card.getByRole("link", { name: episode("alice_public").title, exact: true }).click();
-    const comments = page.getByRole("region", { name: "コメント" });
-    await comments.getByPlaceholder("コメントを入力してください").fill(text);
-    await comments.getByRole("button", { name: "コメントする" }).click();
-    await expect(comments.getByRole("listitem").filter({ hasText: text })).toBeVisible();
-
-    // 読み直しをはさまずに、一覧へ移ってすぐ戻る
-    await page.goBack();
-    await expect(heading(page, "みんなのエピソード一覧")).toBeVisible();
-    await page.goForward();
-    await expect(comments.getByRole("listitem").filter({ hasText: text })).toBeVisible();
-  });
-
-  test("投稿すると名前つきで出る。自分のコメントだけ削除でき、消すと文言が出る", async ({ page }) => {
-    const text = unique("ボブのコメント");
-    await page.goto(`/episode/show/${episode("dave_public").id}`);
-    const comments = page.getByRole("region", { name: "コメント" });
-
-    // 他人のコメントには「削除する」が出ない
-    const others = comments.getByRole("listitem").filter({ hasText: "キャロルのコメントです。" });
-    await expect(others).toContainText(user("carol").name);
-    await expect(others.getByRole("button", { name: "削除する" })).toHaveCount(0);
-
-    await comments.getByPlaceholder("コメントを入力してください").fill(text);
-    await comments.getByRole("button", { name: "コメントする" }).click();
-    const mine = comments.getByRole("listitem").filter({ hasText: text });
-    await expect(mine).toContainText(user("bob").name);
-    await expect(comments.getByPlaceholder("コメントを入力してください")).toHaveValue("");
-
-    // 開き直しても残っている
-    await page.reload();
-    await expect(mine).toBeVisible();
-    await mine.getByRole("button", { name: "削除する" }).click();
-    await expect(page.getByText("コメントが削除されました")).toBeVisible();
-    await expect(mine).toHaveCount(0);
-  });
-
-  test("空のコメントは送れず、エラーが出る", async ({ page }) => {
-    await page.goto(`/episode/show/${episode("dave_public").id}`);
-    const comments = page.getByRole("region", { name: "コメント" });
-    await comments.getByRole("button", { name: "コメントする" }).click();
-    await expect(comments.getByText("コメントは必ず指定してください。")).toBeVisible();
   });
 });
 
