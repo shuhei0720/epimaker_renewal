@@ -1,11 +1,15 @@
-"""入力検証：Pydantic のエラーを、欄名つきの日本語の文言に変換する。"""
+"""入力検証：JSON の本文を受け取り、Pydantic のエラーを欄名つきの日本語の文言に変換する。"""
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Annotated, Any
 
+from fastapi import Body
 from pydantic import BaseModel, ValidationError
 
 from app.lib.errors import INVALID_INPUT_MESSAGE, AppError
+
+# JSON の本文をそのまま受け取る引数の型。検証は parse_input で行う
+JsonBody = Annotated[dict[str, Any], Body()]
 
 
 def parse_input[T: BaseModel](schema: type[T], data: Mapping[str, Any]) -> T:
@@ -27,7 +31,7 @@ def parse_input[T: BaseModel](schema: type[T], data: Mapping[str, Any]) -> T:
 
 def _label(schema: type[BaseModel], field: str) -> str:
     info = schema.model_fields.get(field)
-    return (info.title if info and info.title else field) or field
+    return info.title if info and info.title else field
 
 
 def _message(label: str, detail: Mapping[str, Any]) -> str:

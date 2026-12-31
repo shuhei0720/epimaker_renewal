@@ -1,7 +1,9 @@
-"""会員の作成・更新・削除とロール。他の機能が会員を扱うときの窓口でもある。"""
+"""会員の作成・削除・ロールと、パスワードやログイン状態の操作。他の機能が会員を扱うときの窓口でもある。
+
+本人・管理者による会員情報の更新は profile_update.py にある。
+"""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy.exc import IntegrityError
@@ -9,41 +11,27 @@ from sqlalchemy.orm import Session
 
 from app.features.users import policy, repository
 from app.features.users.avatar import InvalidAvatar, normalize_avatar
-from app.features.users.mails import email_changed_notice
 from app.features.users.models import ADMIN_ROLE, USER_ROLE, User
 from app.features.users.schemas import (
     AccountOut,
-    AdminUserInput,
     AdminUserOut,
     AdminUserRow,
-    ProfileInput,
     RoleOut,
     UserSummary,
 )
 from app.lib import rate_limit
 from app.lib.actor import Actor
 from app.lib.config import Settings
-from app.lib.errors import AppError, field_error, not_found, rate_limited
+from app.lib.errors import AppError, field_error, not_found
 from app.lib.logging import log_info
-from app.lib.mail import Mailer, MailError
 from app.lib.pagination import Page, page_window
 from app.lib.passwords import verify_password
 
 EMAIL_TAKEN = "メールアドレスの値は既に存在しています。"
-EMAIL_LOCKED = "SNSログインの会員はメールアドレスを変更できません。"
 WRONG_PASSWORD = "パスワードが正しくありません。"  # noqa: S105 - 画面に出す文言
 INVALID_AVATAR = "プロフィール画像には画像ファイルを指定してください。"
 ADMIN_USERS_PER_PAGE = 50
 CURRENT_PASSWORD_ATTEMPTS_PER_MINUTE = 5
-EMAIL_CHANGES_PER_DAY = 5
-
-
-@dataclass(frozen=True)
-class ProfileUpdate:
-    """更新の結果。通知メールを送れなかった場合も、応答で分かるようにする。"""
-
-    email_changed: bool
-    notice_sent: bool
 
 
 def avatar_url(user: User) -> str | None:
@@ -79,6 +67,14 @@ def to_account(user: User, *, is_admin: bool) -> AccountOut:
 
 def get_user(db: Session, user_id: int) -> User | None:
     return repository.get(db, user_id)
+
+
+def require_existing_user(db: Session, user_id: int) -> User:
+    """会員を返す。いなければ 404 にする。"""
+    user = repository.get(db, user_id)
+    if user is None:
+        raise not_found()
+    return user
 
 
 def find_by_email(db: Session, email: str) -> User | None:
@@ -152,7 +148,7 @@ def verify_current_password(
     db: Session, user: User, password: str | None, *, now: datetime
 ) -> None:
     """現在のパスワードを確かめる。総当たりを防ぐため、試行のたびに回数を数える。"""
-    attempt = rate_limit.hit(
+    rate_limit.enforce(
         db,
         action="current_password",
         subject=str(user.id),
@@ -160,53 +156,9 @@ def verify_current_password(
         window=timedelta(minutes=1),
         now=now,
     )
-    if not attempt.allowed:
-        raise rate_limited(retry_after=attempt.retry_after)
     if not password or not verify_password(password, user.password_hash):
         raise field_error("current_password", WRONG_PASSWORD)
     rate_limit.reset(db, action="current_password", subject=str(user.id))
-
-
-def update_profile(
-    db: Session,
-    user: User,
-    data: ProfileInput,
-    avatar: bytes | None,
-    *,
-    mailer: Mailer,
-    settings: Settings,
-    now: datetime,
-) -> ProfileUpdate:
-    """本人によるアカウント更新。"""
-    previous_email = user.email
-    email_changed = data.email is not None and data.email != previous_email
-    if email_changed:
-        if not policy.can_change_email(password_hash=user.password_hash):
-            raise field_error("email", EMAIL_LOCKED)
-        verified_hash = user.password_hash
-        verify_current_password(db, user, data.current_password, now=now)
-        # 登録済みのアドレスを当てた回も数える（登録の有無を調べ続けられないようにする）
-        change = rate_limit.hit(
-            db,
-            action="email_change",
-            subject=str(user.id),
-            limit=EMAIL_CHANGES_PER_DAY,
-            window=timedelta(days=1),
-            now=now,
-        )
-        if not change.allowed:
-            raise rate_limited(retry_after=change.retry_after)
-        _ensure_email_is_free(db, data.email, except_user_id=user.id)
-        user = lock_after_password_check(db, user, verified_hash)
-
-    user.name = data.name
-    user.bio = data.bio
-    if avatar is not None:
-        store_avatar(db, user, avatar)
-    if email_changed:
-        _change_email(db, user, data.email)
-    _commit_unique(db)
-    return _finish_update(mailer, settings, previous_email, email_changed=email_changed)
 
 
 def lock(db: Session, user: User) -> User:
@@ -291,7 +243,7 @@ def list_users(db: Session, *, page: int) -> Page[AdminUserRow]:
 
 
 def admin_view(db: Session, user_id: int) -> AdminUserOut:
-    user = _require_user(db, user_id)
+    user = require_existing_user(db, user_id)
     assigned = set(repository.role_names(db, user.id))
     roles = [
         RoleOut(id=role.id, name=role.name, assigned=role.name in assigned)
@@ -308,38 +260,8 @@ def admin_view(db: Session, user_id: int) -> AdminUserOut:
     )
 
 
-def admin_update(
-    db: Session,
-    actor: Actor,
-    user_id: int,
-    data: AdminUserInput,
-    avatar: bytes | None,
-    *,
-    mailer: Mailer,
-    settings: Settings,
-) -> ProfileUpdate:
-    """管理者による会員の更新。"""
-    user = _require_user(db, user_id)
-    previous_email = user.email
-    email_changed = data.email is not None and data.email != previous_email
-    if email_changed:
-        if not policy.can_change_email(password_hash=user.password_hash):
-            raise field_error("email", EMAIL_LOCKED)
-        _ensure_email_is_free(db, data.email, except_user_id=user.id)
-
-    user.name = data.name
-    user.bio = data.bio
-    if avatar is not None:
-        store_avatar(db, user, avatar)
-    if email_changed:
-        _change_email(db, user, data.email)
-    _commit_unique(db)
-    log_info("admin.user_updated", userId=actor.id, targetUserId=user.id)
-    return _finish_update(mailer, settings, previous_email, email_changed=email_changed)
-
-
 def delete_user(db: Session, actor: Actor, user_id: int) -> None:
-    user = _require_user(db, user_id)
+    user = require_existing_user(db, user_id)
     if not policy.can_delete_user(actor_id=actor.id, target_id=user.id):
         raise AppError(422, "自分自身は削除できません。", code="cannot_delete_self")
     db.delete(user)
@@ -348,7 +270,7 @@ def delete_user(db: Session, actor: Actor, user_id: int) -> None:
 
 
 def attach_role(db: Session, actor: Actor, user_id: int, role_id: int) -> None:
-    user = _require_user(db, user_id)
+    user = require_existing_user(db, user_id)
     role = repository.get_role(db, role_id)
     if role is None:
         raise not_found()
@@ -358,7 +280,7 @@ def attach_role(db: Session, actor: Actor, user_id: int, role_id: int) -> None:
 
 
 def detach_role(db: Session, actor: Actor, user_id: int, role_id: int) -> None:
-    user = _require_user(db, user_id)
+    user = require_existing_user(db, user_id)
     role = repository.get_role(db, role_id)
     if role is None:
         raise not_found()
@@ -367,51 +289,3 @@ def detach_role(db: Session, actor: Actor, user_id: int, role_id: int) -> None:
     repository.remove_role(db, user_id=user.id, role_id=role.id)
     db.commit()
     log_info("admin.role_detached", userId=actor.id, targetUserId=user.id, role=role.name)
-
-
-def _require_user(db: Session, user_id: int) -> User:
-    user = repository.get(db, user_id)
-    if user is None:
-        raise not_found()
-    return user
-
-
-def _ensure_email_is_free(db: Session, email: str | None, *, except_user_id: int) -> None:
-    if email is None:
-        return
-    owner = repository.get_by_email(db, email)
-    if owner is not None and owner.id != except_user_id:
-        raise field_error("email", EMAIL_TAKEN)
-
-
-def _change_email(db: Session, user: User, email: str | None) -> None:
-    """メールアドレスを変えたら未確認に戻し、それまでのログイン状態を無効にする。
-
-    行をロックして読み直してから書く。読み込み済みの古い値のまま書くと、同時に来た
-    「確認の完了」と入れ違いになり、新しいアドレスが確認済みとして残ってしまう。
-    """
-    locked = lock(db, user)
-    locked.email = email
-    locked.email_verified_at = None
-    bump_session_version(locked)
-
-
-def _commit_unique(db: Session) -> None:
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise field_error("email", EMAIL_TAKEN) from None
-
-
-def _finish_update(
-    mailer: Mailer, settings: Settings, previous_email: str | None, *, email_changed: bool
-) -> ProfileUpdate:
-    """変更前のアドレスへ通知する。送れなくても変更は成立させ、結果を応答で伝える。"""
-    if not email_changed or not previous_email:
-        return ProfileUpdate(email_changed=email_changed, notice_sent=True)
-    try:
-        mailer.send(email_changed_notice(app_name=settings.app_name, to=previous_email))
-    except MailError:
-        return ProfileUpdate(email_changed=True, notice_sent=False)
-    return ProfileUpdate(email_changed=True, notice_sent=True)

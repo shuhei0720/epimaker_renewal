@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { describeError } from "../../lib/describeError.ts";
 import { useFlash } from "../../lib/flash.tsx";
+import { USERS_KEY } from "../users/api.ts";
 import { EPISODES_KEY, setLike } from "./api.ts";
 import type { LikeState } from "./types.ts";
 
@@ -20,7 +21,7 @@ export function LikeButton({ episodeId, count, liked }: Props) {
       setLatest(state);
       // 一覧やランキングは、次に開いたときに取り直す
       void client.invalidateQueries({ queryKey: [EPISODES_KEY], refetchType: "none" });
-      void client.invalidateQueries({ queryKey: ["users"], refetchType: "none" });
+      void client.invalidateQueries({ queryKey: [USERS_KEY], refetchType: "none" });
     },
     // 非公開・削除と入れ違いになった場合や、サーバーの不調を知らせる（CM0-05・CM0-06）
     onError: (error) => flash.show(describeError(error), { kind: "error" }),

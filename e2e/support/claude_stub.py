@@ -3,7 +3,6 @@
 POST（どのパスでも）  少し待ってから、決まった本文のメッセージを返す。
                       指示文に E2E_FAIL が含まれていれば 500 を返す（失敗時の表示を確かめるため）
 GET /health           起動確認
-GET /requests         受け取ったリクエストの数（外部へ出ていないことの確認用）
 """
 
 import json
@@ -11,25 +10,21 @@ import os
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = int(os.environ.get("CLAUDE_STUB_PORT", "8027"))
+# ポートは e2e/ports.ts で決め、playwright.config.ts が環境変数で渡す
+PORT = int(os.environ["CLAUDE_STUB_PORT"])
 DELAY_SECONDS = 0.8
 GENERATED_TEXT = "AIが清書したエピソードです。"
-received = 0
 
 
 class Handler(BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path == "/health":
             return self._send(200, {"ok": True})
-        if self.path == "/requests":
-            return self._send(200, {"count": received})
         self.send_error(404)
 
-    def do_POST(self) -> None:  # noqa: N802
-        global received
+    def do_POST(self) -> None:
         length = int(self.headers.get("content-length", "0"))
         body = self.rfile.read(length).decode("utf-8", errors="replace")
-        received += 1
         time.sleep(DELAY_SECONDS)
         if "E2E_FAIL" in body:
             error = {"type": "api_error", "message": "stub failure"}

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { useLogout } from "../features/auth/useLogout.ts";
 import { FlashMessage } from "../lib/flash.tsx";
 import { HOME_PATH } from "../lib/safeNext.ts";
 import type { Account } from "../lib/types.ts";
 import { useAuth } from "../lib/useAuth.ts";
-import { useLogout } from "./useLogout.ts";
 
 type MenuItem = { to: string; label: string; end?: boolean };
 
@@ -153,7 +153,7 @@ function Navigation({ user }: { user: Account }) {
   );
 }
 
-// ゲストが「サイトの使い方」を開いたときの上部（ロゴからトップへ戻れる）
+// ゲストがこの枠のページ（サイトの使い方・見つからないページ）を開いたときの上部。ロゴからトップへ戻れる
 function GuestHeader() {
   return (
     <nav aria-label="メインメニュー" className="border-b border-slate-200 bg-white">
@@ -190,7 +190,8 @@ function Footer() {
   );
 }
 
-// 会員画面の枠（メニュー・見出し・完了文言・フッター）
+// 会員画面の枠（メニューとフッター）。ゲストも開ける「サイトの使い方」と、見つからないページにも使う。
+// 見出しと完了文言は、各ページが下の Page で出す
 export function AppLayout() {
   const { user } = useAuth();
   const location = useLocation();

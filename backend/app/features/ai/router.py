@@ -1,9 +1,8 @@
 """AI生成の API。"""
 
 from datetime import datetime
-from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.features.ai import service
@@ -14,14 +13,14 @@ from app.features.auth.dependencies import CurrentUser, require_activated
 from app.lib.clock import get_now
 from app.lib.config import Settings, get_settings
 from app.lib.db import get_db
-from app.lib.validation import parse_input
+from app.lib.validation import JsonBody, parse_input
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 
 @router.post("/episode", response_model=AiEpisodeOut)
 def generate_episode(
-    payload: Annotated[dict[str, Any], Body()],
+    payload: JsonBody,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
     generator: EpisodeGenerator | None = Depends(get_episode_generator),

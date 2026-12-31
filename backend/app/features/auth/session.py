@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from fastapi import Response
 
+from app.features.users.models import User
 from app.lib.config import Settings
 from app.lib.signed_tokens import issue_token, read_token
 
@@ -44,17 +45,11 @@ def read_session_token(settings: Settings, token: str, *, now: datetime) -> Sess
 
 
 def start_session(
-    response: Response,
-    settings: Settings,
-    *,
-    user_id: int,
-    session_version: int,
-    remember: bool,
-    now: datetime,
+    response: Response, settings: Settings, user: User, *, remember: bool, now: datetime
 ) -> None:
     """「記憶」ありは30日残る Cookie、なしはブラウザを閉じるまでの Cookie を出す。"""
     token = issue_session_token(
-        settings, user_id=user_id, session_version=session_version, remember=remember, now=now
+        settings, user_id=user.id, session_version=user.session_version, remember=remember, now=now
     )
     response.set_cookie(
         COOKIE_NAME,

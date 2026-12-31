@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withAiSuffix } from "../../../src/features/episodes/aiTitle.ts";
+import { withAiSuffix } from "../../../../src/features/episodes/aiTitle.ts";
 
 describe("AI作成の付記（作成画面のタイトル）", () => {
   it("末尾に「 (AI作成)」を付ける", () => {

@@ -17,7 +17,8 @@ backend/app/
 │   ├── repository.py             # データベースの読み書き
 │   ├── models.py                 # その機能が所有するテーブルの定義
 │   ├── schemas.py                # 入出力の型（Pydantic）
-│   └── <責務名>.py               # 純粋関数（例: users/level.py）
+│   └── <責務名>.py               # 責務で切り出したファイル。純粋関数（例: users/level.py）や、
+│                                 # 大きくなった service を責務の境界で割ったもの（例: users/profile_update.py）
 └── lib/                          # 機能横断の共通処理のみ
 
 frontend/src/
@@ -27,7 +28,8 @@ frontend/src/
 │   ├── <部品名>.tsx              # その機能専用のUI部品
 │   ├── api.ts                    # その機能のAPI呼び出し
 │   ├── types.ts                  # APIの入出力の型
-│   └── <責務名>.ts               # 純粋関数（表示用の計算・整形）
+│   └── <責務名>.ts               # 責務で切り出したファイル。純粋関数（表示用の計算・整形）や、
+│                                 # 複数の画面で使う状態・操作のフック（例: users/useAccountDraft.ts）
 └── lib/                          # 機能横断（APIクライアント・共通UI部品・日時整形）
 ```
 

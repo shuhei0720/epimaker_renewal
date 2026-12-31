@@ -124,12 +124,5 @@ def handle_callback(
     response = RedirectResponse(f"{settings.app_origin}{next_path}", status_code=302)
     clear_state_cookie(response, settings)
     # 旧サイトと同じく「ログイン状態を保持する」なしの扱いにする
-    start_session(
-        response,
-        settings,
-        user_id=user.id,
-        session_version=user.session_version,
-        remember=False,
-        now=now,
-    )
+    start_session(response, settings, user, remember=False, now=now)
     return response

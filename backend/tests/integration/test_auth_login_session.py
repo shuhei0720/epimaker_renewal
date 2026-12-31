@@ -1,22 +1,20 @@
 """認証：ログイン・ログアウト・セッション（AUTH-04・05、C-02）。"""
 
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.features.auth.session import COOKIE_NAME
+from tests.support.api import login
 from tests.support.environment import ORIGIN
-from tests.support.factories import PASSWORD, login_as, make_user
+from tests.support.factories import login_as, make_user
 from tests.support.fakes import FixedClock
 
 FAILED = "ログイン情報が存在しません。"
 
 
-def login(client: TestClient, email: str, password: str = PASSWORD, **extra: object):  # noqa: ANN201
-    return client.post("/api/auth/login", json={"email": email, "password": password, **extra})
-
-
-def session_cookie_header(response) -> str:  # noqa: ANN001
+def session_cookie_header(response: httpx.Response) -> str:
     headers = [h for h in response.headers.get_list("set-cookie") if h.startswith(COOKIE_NAME)]
     assert len(headers) == 1, headers
     return headers[0]

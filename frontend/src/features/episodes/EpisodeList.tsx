@@ -12,17 +12,16 @@ type Props = {
   query: UseQueryResult<Page<EpisodeCard>>;
   emptyText: string;
   variant?: "card" | "full";
-  pageParam?: string;
 };
 
 // エピソード一覧の共通表示（読み込み中・失敗・0件・ページ送り）
-export function EpisodeList({ query, emptyText, variant = "card", pageParam }: Props) {
+export function EpisodeList({ query, emptyText, variant = "card" }: Props) {
   const now = useNow();
   if (query.isPending) return <Spinner />;
   if (query.isError) return <ErrorView error={query.error} />;
   const { items, page, per_page: perPage, total } = query.data;
   if (isPastLastPage({ page, count: items.length })) {
-    return <PastLastPage perPage={perPage} total={total} param={pageParam} />;
+    return <PastLastPage perPage={perPage} total={total} />;
   }
   if (items.length === 0 && page === 1) {
     return <p className="card p-6 text-center text-slate-600">{emptyText}</p>;
@@ -35,7 +34,7 @@ export function EpisodeList({ query, emptyText, variant = "card", pageParam }: P
           <Item key={episode.id} episode={episode} now={now} />
         ))}
       </div>
-      <Pagination page={page} perPage={perPage} total={total} param={pageParam} />
+      <Pagination page={page} perPage={perPage} total={total} />
     </>
   );
 }

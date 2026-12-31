@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { CLAUDE_STUB_PORT, E2E_PORT, MAIL_SINK_HTTP_PORT, MAIL_SINK_SMTP_PORT } from "./ports.ts";
 
-const PORT = process.env.E2E_PORT ?? "8010";
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+const BASE_URL = `http://127.0.0.1:${E2E_PORT}`;
 const python = "uv run --project ../backend python";
 
 // E2E は、メール受け取り役・Claude 役・FastAPI（APIと画面を配信）の3つを起動して行う。
@@ -41,16 +41,19 @@ export default defineConfig({
   webServer: [
     {
       command: `${python} support/mail_sink.py`,
-      url: "http://127.0.0.1:8026/health",
+      env: { MAIL_SINK_SMTP_PORT, MAIL_SINK_HTTP_PORT },
+      url: `http://127.0.0.1:${MAIL_SINK_HTTP_PORT}/health`,
       reuseExistingServer: false,
     },
     {
       command: `${python} support/claude_stub.py`,
-      url: "http://127.0.0.1:8027/health",
+      env: { CLAUDE_STUB_PORT },
+      url: `http://127.0.0.1:${CLAUDE_STUB_PORT}/health`,
       reuseExistingServer: false,
     },
     {
       command: "bash support/start_backend.sh",
+      env: { E2E_PORT, MAIL_SINK_SMTP_PORT, CLAUDE_STUB_PORT },
       url: `${BASE_URL}/api/health`,
       reuseExistingServer: false,
       timeout: 180_000,

@@ -13,13 +13,14 @@ AIと一緒にエピソードトークを作り、投稿・共有するWebサー
 
 ## ディレクトリ構成
 
-- `backend/app/features/` — 機能ごとのAPIコード（auth: 認証、oauth: SNSログイン、users: ユーザーと管理、episodes: エピソードといいね、comments: コメント、contact: お問い合わせ、ai: AI生成、sitemap）
+- `backend/app/features/` — 機能ごとのAPIコード（auth: 認証、oauth: SNSログイン、users: ユーザーと管理、episodes: エピソードといいね、comments: コメント、contact: お問い合わせ、ai: AI生成、sitemap、health: 稼働確認）
 - `backend/app/lib/` — 機能横断の共通処理（設定・DB接続・ログ・メール送信など）
 - `backend/migrations/` — Alembic マイグレーション
 - `backend/tests/` — 単体テスト（unit/）と結合テスト（integration/）
+- `frontend/src/app/` — ルーティングと画面の枠（レイアウト・入場制限・エラー画面）
 - `frontend/src/features/` — 機能ごとの画面コード
 - `frontend/src/lib/` — 画面横断の共通処理・共通UI部品
-- `frontend/tests/unit/` — フロントの単体テスト
+- `frontend/tests/unit/` — フロントの単体テスト（`src/` と同じ構成で置く）
 - `e2e/` — Playwright のE2Eテストとシードデータ
 - `docs/requirements/` — 要件定義（何を作るかの出典）
 - `docs/rules/` — 開発ルール。作業前に下表の該当ファイルを読むこと
@@ -49,7 +50,7 @@ AIと一緒にエピソードトークを作り、投稿・共有するWebサー
 | 対象 | 必ず読むルール |
 | --- | --- |
 | `backend/app/**`、`frontend/src/**` | `docs/rules/architecture.md` |
-| `backend/app/**`（ログ出力・外部IO） | `docs/rules/logging.md` |
+| `backend/app/**`（ログ出力・外部IO）、`frontend/src/**`（`console.log` を残さない） | `docs/rules/logging.md` |
 | `backend/migrations/**`、`backend/app/features/**/models.py`、`backend/app/features/**/repository.py` | `docs/rules/database.md` |
 | `backend/tests/**`、`frontend/tests/**`、`e2e/**`、テストの追加・変更 | `docs/rules/testing.md` |
 | プルリクエスト前・レビュー実行時 | `docs/rules/review.md` |

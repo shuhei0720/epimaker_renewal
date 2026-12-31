@@ -6,6 +6,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field
 
 from app.features.users.schemas import AuthorOut
+from app.lib.pagination import Page
 from app.lib.text import TrimmedStr, optional_text
 
 
@@ -45,6 +46,9 @@ class EpisodeCard(BaseModel):
     liked_by_me: bool
     comment_count: int
     rank: int | None = None
+
+
+CardPage = Page[EpisodeCard]
 
 
 class EpisodeDetail(EpisodeCard):

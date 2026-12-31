@@ -4,7 +4,6 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.features.auth.dependencies import CurrentUser, require_user
@@ -12,28 +11,21 @@ from app.features.auth.session import start_session
 from app.features.comments import service as comments_service
 from app.features.episodes import cards
 from app.features.episodes import service as episodes_service
-from app.features.episodes.schemas import EpisodeCard
-from app.features.users import profile_view, service
-from app.features.users.schemas import AccountOut, ProfileInput, UserPageOut
+from app.features.episodes.schemas import CardPage
+from app.features.users import profile_update, profile_view, service
+from app.features.users.schemas import AccountOut, ProfileInput, ProfileOut, UserPageOut
 from app.features.users.upload import read_avatar_upload
 from app.lib.clock import get_now
 from app.lib.config import Settings, get_settings
 from app.lib.db import get_db
 from app.lib.errors import not_found
 from app.lib.mail import Mailer, get_mailer
-from app.lib.pagination import Page, PageNumber, RecordId
+from app.lib.pagination import PageNumber, RecordId
 from app.lib.validation import parse_input
 
 router = APIRouter(prefix="/api", tags=["users"])
 
-CardPage = Page[EpisodeCard]
 AVATAR_CACHE = "public, max-age=31536000, immutable"
-
-
-class ProfileOut(BaseModel):
-    user: AccountOut
-    email_changed: bool
-    notice_sent: bool
 
 
 @router.get("/users/{user_id}", response_model=UserPageOut)
@@ -52,7 +44,7 @@ def user_episodes(
     current: CurrentUser = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> CardPage:
-    _require_existing(db, user_id)
+    service.require_existing_user(db, user_id)
     listing, per_page = episodes_service.list_by_author(db, user_id, current.actor, page=page)
     return cards.build_page(db, listing, current.actor, page=page, per_page=per_page)
 
@@ -64,7 +56,7 @@ def user_liked_episodes(
     current: CurrentUser = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> CardPage:
-    _require_existing(db, user_id)
+    service.require_existing_user(db, user_id)
     listing = episodes_service.list_liked_by(
         db, user_id, current.actor, page=page, public_only=True
     )
@@ -80,7 +72,7 @@ def user_commented_episodes(
     current: CurrentUser = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> CardPage:
-    _require_existing(db, user_id)
+    service.require_existing_user(db, user_id)
     listing = episodes_service.list_in(
         db,
         comments_service.commented_episode_ids(user_id),
@@ -126,7 +118,7 @@ def update_profile(
         ProfileInput,
         {"name": name, "email": email, "bio": bio, "current_password": current_password},
     )
-    result = service.update_profile(
+    result = profile_update.update_profile(
         db,
         current.user,
         data,
@@ -137,21 +129,9 @@ def update_profile(
     )
     if result.email_changed:
         # 他の端末は無効になる。操作した端末だけ新しい Cookie でログインを続ける
-        start_session(
-            response,
-            settings,
-            user_id=current.user.id,
-            session_version=current.user.session_version,
-            remember=current.remember,
-            now=now,
-        )
+        start_session(response, settings, current.user, remember=current.remember, now=now)
     return ProfileOut(
         user=service.to_account(current.user, is_admin=current.is_admin),
         email_changed=result.email_changed,
         notice_sent=result.notice_sent,
     )
-
-
-def _require_existing(db: Session, user_id: int) -> None:
-    if service.get_user(db, user_id) is None:
-        raise not_found()

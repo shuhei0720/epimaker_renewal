@@ -23,7 +23,7 @@ export function UserListPage() {
   const remove = useMutation({
     mutationFn: (id: number) => deleteUser(id),
     onSuccess: ({ message }) => {
-      // 削除された会員の投稿は「削除されたユーザー」の表示に変わるので、関係する取得結果を捨てる
+      // 削除された会員の投稿は「削除されたユーザー」の表示に変わるので、取得済みの結果をすべて取り直す
       void client.invalidateQueries();
       flash.show(message);
     },

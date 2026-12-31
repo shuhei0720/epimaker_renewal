@@ -3,9 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
+import { MAIL_SINK_HTTP_PORT } from "../ports.ts";
 
 const E2E_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const MAIL_API = "http://127.0.0.1:8026";
+const MAIL_API = `http://127.0.0.1:${MAIL_SINK_HTTP_PORT}`;
 
 type Seed = {
   password: string;
@@ -28,14 +29,50 @@ export const episode = (key: string) => seed().episodes[key]!;
 export const stateOf = (key: string) => path.join(E2E_DIR, ".state", "auth", `${key}.json`);
 export const DIST_DIR = path.resolve(E2E_DIR, "..", "frontend", "dist");
 
-export async function login(page: Page, email: string, password = seed().password): Promise<void> {
-  await page.goto("/login");
+// 開いているログイン画面の欄を埋めて「ログイン」を押す
+export async function submitLogin(page: Page, email: string, password = seed().password): Promise<void> {
   await page.getByLabel("メールアドレス").fill(email);
   await page.getByLabel("パスワード", { exact: true }).fill(password);
   await page.getByRole("button", { name: "ログイン", exact: true }).click();
 }
 
+export async function login(page: Page, email: string, password = seed().password): Promise<void> {
+  await page.goto("/login");
+  await submitLogin(page, email, password);
+}
+
+// 開いている登録画面の4つの欄を埋める（「登録」を押すのは呼ぶ側）
+export async function fillRegistration(
+  page: Page,
+  { name, email, password = seed().password }: { name: string; email: string; password?: string },
+): Promise<void> {
+  await page.getByLabel("名前").fill(name);
+  await page.getByLabel("メールアドレス").fill(email);
+  await page.getByLabel("パスワード", { exact: true }).fill(password);
+  await page.getByLabel("パスワードを再入力").fill(password);
+}
+
+// 新しい会員を登録し、確認待ち画面が出たところで、そのメールアドレスを返す
+export async function registerNew(page: Page): Promise<string> {
+  const email = `${unique("fresh")}@example.com`;
+  await page.goto("/register");
+  await fillRegistration(page, { name: "確認前の会員", email });
+  await page.getByRole("button", { name: "登録", exact: true }).click();
+  await expect(page.getByRole("button", { name: "メールアドレス確認リンクの再送" })).toBeVisible();
+  return email;
+}
+
+// サーバーエラー（500）の応答。検証環境では起こせない失敗の画面を確かめるときに route.fulfill へ渡す
+export const serverError = (requestId: string) => ({
+  status: 500,
+  contentType: "application/json",
+  body: JSON.stringify({ message: "エラーが発生しました。", code: "internal_error", errors: {}, request_id: requestId }),
+});
+
 type Mail = { to: string[]; subject: string; text: string; html: string; reply_to: string | null };
+
+// メールアドレスの確認メールの件名
+export const VERIFY_SUBJECT = "メールアドレスの確認";
 
 // 宛先に届いたメールを、届くまで待って返す（件名で絞れる。count 通目が届くまで待つ）
 export async function waitForMail(to: string, subject?: string, count = 1): Promise<Mail> {

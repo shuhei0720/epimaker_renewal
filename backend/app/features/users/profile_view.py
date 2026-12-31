@@ -9,7 +9,6 @@ from app.features.users import service as users_service
 from app.features.users.level import badge_level, level_for_xp
 from app.features.users.schemas import AuthorOut, UserPageOut
 from app.lib.actor import Actor
-from app.lib.errors import not_found
 
 
 def build_authors(db: Session, user_ids: Sequence[int]) -> dict[int, AuthorOut]:
@@ -28,9 +27,7 @@ def build_authors(db: Session, user_ids: Sequence[int]) -> dict[int, AuthorOut]:
 
 
 def build_user_page(db: Session, user_id: int, viewer: Actor) -> UserPageOut:
-    user = users_service.get_user(db, user_id)
-    if user is None:
-        raise not_found()
+    user = users_service.require_existing_user(db, user_id)
     xp = episodes_service.sum_body_bytes(db, [user.id]).get(user.id, 0)
     progress = level_for_xp(xp)
     return UserPageOut(

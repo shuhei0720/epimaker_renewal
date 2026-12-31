@@ -8,7 +8,7 @@ export type Block =
   | { type: "image"; src: string; alt: string }
   | { type: "link"; text: string; to: string };
 
-export type Section = {
+type Section = {
   heading: string;
   blocks: Block[];
 };

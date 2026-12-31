@@ -2,14 +2,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { GuestCard } from "../../app/GuestLayout.tsx";
-import { useLogout } from "../../app/useLogout.ts";
 import { useFlash } from "../../lib/flash.tsx";
 import { safeNext } from "../../lib/safeNext.ts";
 import { FormError } from "../../lib/ui/FormError.tsx";
 import { SESSION_KEY, useAuth } from "../../lib/useAuth.ts";
 import { useSubmit } from "../../lib/useSubmit.ts";
 import { resendVerification } from "./api.ts";
-import { rememberNext } from "./nextPath.ts";
+import { rememberNext } from "./rememberedNext.ts";
+import { useLogout } from "./useLogout.ts";
 
 const RESENT =
   "ユーザ登録時に入力頂いたメールアドレス宛にメールアドレス確認リンクを再送しました";

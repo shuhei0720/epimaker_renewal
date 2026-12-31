@@ -1,8 +1,6 @@
 """エピソードといいねの API。固定パスを {id} より先に登録する。"""
 
-from typing import Annotated, Any
-
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.features.auth.dependencies import CurrentUser, require_activated
@@ -10,7 +8,7 @@ from app.features.auth.schemas import MessageOut
 from app.features.comments import service as comments_service
 from app.features.episodes import cards, service
 from app.features.episodes.schemas import (
-    EpisodeCard,
+    CardPage,
     EpisodeCreateInput,
     EpisodeDetail,
     EpisodeInput,
@@ -18,13 +16,10 @@ from app.features.episodes.schemas import (
     VisibilityInput,
 )
 from app.lib.db import get_db
-from app.lib.pagination import Page, PageNumber, RecordId
-from app.lib.validation import parse_input
+from app.lib.pagination import PageNumber, RecordId
+from app.lib.validation import JsonBody, parse_input
 
 router = APIRouter(prefix="/api/episodes", tags=["episodes"])
-
-JsonBody = Annotated[dict[str, Any], Body()]
-CardPage = Page[EpisodeCard]
 
 
 @router.get("", response_model=CardPage)

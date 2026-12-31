@@ -15,9 +15,9 @@ from app.features.oauth import service as oauth_service
 from app.features.oauth.dependencies import get_oauth_http
 from app.features.oauth.pkce import challenge_for
 from app.features.users.models import User
-from app.lib.config import get_settings
 from tests.support.environment import ORIGIN
 from tests.support.factories import PASSWORD, login_as, make_user
+from tests.support.settings import with_settings
 
 SESSION_COOKIE = "epimaker_session"
 STATE_COOKIE = "epimaker_oauth"
@@ -351,11 +351,6 @@ def test_紐づけ先が同じプロバイダの別IDを持っていればログ
 
     assert_failed(response, "google", client)
     assert [user.google_id for user in users(db)] == ["g-someone-else"]
-
-
-def with_settings(app: FastAPI, **overrides: str) -> None:
-    settings = get_settings().model_copy(update=overrides)
-    app.dependency_overrides[get_settings] = lambda: settings
 
 
 def test_確認済みメールが設定と一致すれば最初の管理者になる(

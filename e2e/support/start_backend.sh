@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# E2E 用のサーバーを起動する：フロントをビルド → DBを作り直してシード → FastAPI がAPIと画面の両方を配信
+# E2E 用のサーバーを起動する：フロントをビルド → DBを作り直してシード → FastAPI がAPIと画面の両方を配信。
+# ポートは e2e/ports.ts で決め、playwright.config.ts が環境変数で渡す（無ければ、ここで止まる）
 set -euo pipefail
+: "${E2E_PORT:?}" "${MAIL_SINK_SMTP_PORT:?}" "${CLAUDE_STUB_PORT:?}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 
 export APP_ENV=development
-export APP_URL="http://127.0.0.1:${E2E_PORT:-8010}"
+export APP_URL="http://127.0.0.1:${E2E_PORT}"
 export DATABASE_URL="${E2E_DATABASE_URL:-postgresql+psycopg://postgres:postgres@127.0.0.1:5432/epimaker_e2e_test}"
 export MIGRATION_DATABASE_URL=""
 export AUTO_MIGRATE=false
@@ -13,14 +15,14 @@ export FRONTEND_DIST="$ROOT/frontend/dist"
 export SECRET_KEY=""
 export BCRYPT_ROUNDS=4
 export SMTP_HOST=127.0.0.1
-export SMTP_PORT="${MAIL_SINK_SMTP_PORT:-8025}"
+export SMTP_PORT="${MAIL_SINK_SMTP_PORT}"
 export SMTP_SECURITY=none
 export SMTP_USERNAME=""
 export MAIL_FROM=noreply@example.com
 export CONTACT_TO_EMAIL=owner@example.com
 # 本物のキーではない。ビルド成果物に紛れ込んでいないことをテストで確かめるための目印
 export ANTHROPIC_API_KEY=e2e-dummy-claude-key-do-not-ship
-export ANTHROPIC_BASE_URL="http://127.0.0.1:${CLAUDE_STUB_PORT:-8027}"
+export ANTHROPIC_BASE_URL="http://127.0.0.1:${CLAUDE_STUB_PORT}"
 export INITIAL_ADMIN_EMAIL=""
 # SNSログイン：Google と LINE を設定済み、X を未設定にする（設定済みのSNSだけボタンが出ることを確かめるため）。
 # 値は本物ではない。各社へは接続しない（認可画面へ移動するテストは書かない。失敗の経路は未設定の X で確かめる）
@@ -34,4 +36,4 @@ export X_CLIENT_SECRET=""
 (cd "$ROOT/frontend" && npm run build >/dev/null)
 cd "$ROOT/backend"
 PYTHONPATH="$ROOT/backend" uv run python "$ROOT/e2e/support/seed.py"
-exec uv run uvicorn main:app --host 127.0.0.1 --port "${E2E_PORT:-8010}" --log-level warning
+exec uv run uvicorn main:app --host 127.0.0.1 --port "${E2E_PORT}" --log-level warning

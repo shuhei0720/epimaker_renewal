@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { episode, expectImageLoaded, heading, linkIn, login, seed, stateOf, unique, user, waitForMail } from "./support.ts";
+import {
+  VERIFY_SUBJECT,
+  episode,
+  expectImageLoaded,
+  heading,
+  linkIn,
+  login,
+  seed,
+  stateOf,
+  unique,
+  user,
+  waitForMail,
+} from "./support.ts";
 
 // 1×1 ピクセルの PNG（プロフィール画像のアップロード用）
 const PNG = Buffer.from(
@@ -117,7 +129,7 @@ test.describe("アカウント編集（PF-05・PF-06）", () => {
     await page.getByRole("button", { name: "保存" }).first().click();
     const resend = page.getByRole("button", { name: "ここをクリックすると確認用メールを再送します" });
     await resend.click();
-    const mail = await waitForMail(email, "メールアドレスの確認");
+    const mail = await waitForMail(email, VERIFY_SUBJECT);
 
     // 画面を開き直して（送信済みの表示を消して）から、別のタブで確認を済ませる
     await page.reload();
@@ -172,7 +184,7 @@ test.describe("アカウント編集（PF-05・PF-06）", () => {
     await waitForMail(member.email, "メールアドレスが変更されました");
     await page.getByRole("button", { name: "ここをクリックすると確認用メールを再送します" }).click();
     await expect(page.getByText("あなたのメールアドレスに確認用のリンクが送信されました")).toBeVisible();
-    await waitForMail(email, "メールアドレスの確認");
+    await waitForMail(email, VERIFY_SUBJECT);
     // 未確認に戻ったので、会員ページは確認待ち画面に移る
     await page.goto("/episode");
     await expect(page).toHaveURL(/\/verify-email/);

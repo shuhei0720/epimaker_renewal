@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { GuestCard } from "../../app/GuestLayout.tsx";
 import { FormError } from "../../lib/ui/FormError.tsx";
-import { FormField } from "../../lib/ui/FormField.tsx";
+import { TextField } from "../../lib/ui/TextField.tsx";
 import { useSetSession } from "../../lib/useAuth.ts";
 import { useSubmit } from "../../lib/useSubmit.ts";
 import { login } from "./api.ts";
@@ -38,27 +38,25 @@ export function LoginPage() {
         }}
       >
         <FormError message={form.formError} />
-        <FormField label="メールアドレス" htmlFor="email" errors={form.fieldErrors.email}>
-          <input
-            id="email"
-            type="email"
-            autoComplete="username"
-            autoFocus
-            className="field"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </FormField>
-        <FormField label="パスワード" htmlFor="password" errors={form.fieldErrors.password}>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            className="field"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </FormField>
+        <TextField
+          id="email"
+          label="メールアドレス"
+          type="email"
+          autoComplete="username"
+          autoFocus
+          value={email}
+          onChange={setEmail}
+          errors={form.fieldErrors.email}
+        />
+        <TextField
+          id="password"
+          label="パスワード"
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={setPassword}
+          errors={form.fieldErrors.password}
+        />
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <input
             type="checkbox"

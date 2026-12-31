@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { episode, expectImageLoaded, heading, stateOf, unique, user } from "./support.ts";
+import { episode, expectImageLoaded, heading, serverError, stateOf, unique, user } from "./support.ts";
 
 test.describe("いいね（LIKE-01）", () => {
   test.use({ storageState: stateOf("bob") });
@@ -66,13 +66,7 @@ test.describe("いいねの失敗（CM0-06）", () => {
   test.use({ storageState: stateOf("bob") });
 
   test("失敗したら、その場にエラーとお問い合わせ番号が出る", async ({ page }) => {
-    await page.route("**/api/episodes/*/like", (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: "application/json",
-        body: JSON.stringify({ message: "エラーが発生しました。", code: "internal_error", errors: {}, request_id: "req-e2e-3" }),
-      }),
-    );
+    await page.route("**/api/episodes/*/like", (route) => route.fulfill(serverError("req-e2e-3")));
     await page.goto(`/episode/show/${episode("alice_public").id}`);
     const article = page.getByRole("article");
     const before = await article.getByLabel("いいねの数").textContent();

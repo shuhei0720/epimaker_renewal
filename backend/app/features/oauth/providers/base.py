@@ -1,5 +1,6 @@
 """各SNSに共通の型と、HTTPのやり取り。"""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.parse import urlencode
@@ -99,7 +100,7 @@ def optional_text(payload: dict[str, Any], key: str) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def _read(send, step: str) -> dict[str, Any]:  # noqa: ANN001
+def _read(send: Callable[[], httpx.Response], step: str) -> dict[str, Any]:
     """応答の本文やトークンはログに残さない（段階と状態コードだけ）。"""
     try:
         response = send()

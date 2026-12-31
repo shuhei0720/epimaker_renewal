@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSummary } from "../../../src/features/episodes/summary.ts";
+import { buildSummary } from "../../../../src/features/episodes/summary.ts";
 
 describe("5W1H1Dの要約", () => {
   it("空でない項目だけを「、」でつなぐ", () => {

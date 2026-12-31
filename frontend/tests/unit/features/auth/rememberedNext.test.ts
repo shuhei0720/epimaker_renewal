@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readRememberedNext, writeRememberedNext } from "../../../src/features/auth/nextPath.ts";
+import { readRememberedNext, writeRememberedNext } from "../../../../src/features/auth/rememberedNext.ts";
 
 const NOW = Date.parse("2026-06-01T03:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;

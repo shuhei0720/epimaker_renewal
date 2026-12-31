@@ -1,6 +1,6 @@
 # プラン: EpiMaker リニューアル（React + FastAPI）
 
-状態: レビュー2周を反映済み（第3版）・実装中 | 元資料: docs/requirements/epimaker-renewal.md（要件定義）
+状態: 実装済み・本番稼働中（レビュー2周を反映した第3版。実装後の整理によるファイル構成の変更は 3.10 と 5章に反映済み） | 元資料: docs/requirements/epimaker-renewal.md（要件定義）
 
 ## 1. 概要
 
@@ -14,7 +14,7 @@ Vercel の無料プランに1プロジェクトで載る構成にする。
 - 旧サイトは AWS（EC2・SES）上の Laravel で、運用費がかかる。Vercel の無料プランへ移したい（NFR-01）
 - 旧サイトのAI生成は、提供が終了したモデルをブラウザから直接呼ぶ作りで、APIキーが画面に露出していた（D-01・D-02）
 - コメントが動かない、他人のエピソードの公開状態を変えられる、非公開が見える、などの不具合がある（要件定義 5章）
-- 要件定義 3章の全項目と 5章（D-01〜D-23、C-01〜C-17）が受け入れの基準
+- 要件定義 3章の全項目と 5章（D-01〜D-23、C-01〜C-23）が受け入れの基準
 
 ## 3. 詳細設計
 
@@ -257,21 +257,21 @@ SNSログイン
 バックエンド `backend/`
 - `main.py` — Vercel とローカルの起動口（`app` を定義）
 - `app/main.py` — アプリの組み立て（ルーター登録・例外ハンドラ・共通ヘッダー・`FRONTEND_DIST` の配信）
-- `app/lib/` — `config.py`（設定と検証）、`db.py`（接続とセッション）、`migrate.py`（マイグレーションの適用と再試行の判断）、`logging.py`、`errors.py`（エラー応答の統一）、`request_context.py`（request_id・共通ヘッダー・設定不備の 503）、`origin_check.py`（CSRF）、`rate_limit.py`（表の定義を含む）、`mail.py`（SMTP送信）、`passwords.py`（ハッシュ）、`signed_tokens.py`（署名付きトークン）、`pagination.py`、`client_ip.py`、`text.py`（前後の空白の除去と空→未入力）、`validation_messages.py`（CM0-01 の文言）
+- `app/lib/` — `config.py`（設定と検証）、`db.py`（接続とセッション）、`migrate.py`（マイグレーションの適用と再試行の判断）、`logging.py`、`errors.py`（エラー応答の統一）、`request_context.py`（request_id・共通ヘッダー・設定不備の 503）、`origin_check.py`（CSRF）、`security_headers.py`（画面の応答に付けるヘッダー）、`rate_limit.py`（表の定義と、超過時に 429 で断る `enforce` を含む）、`mail.py`（SMTP送信）、`passwords.py`（ハッシュ）、`signed_tokens.py`（署名付きトークン）、`pagination.py`、`client_ip.py`、`clock.py`（現在時刻の依存）、`actor.py`（認可の判定に渡す、操作している会員）、`text.py`（前後の空白の除去と空→未入力）、`validation.py`（JSON の本文の受け取りと、CM0-01 の文言への変換）
 - `app/features/health/` — `router.py`
-- `app/features/auth/` — `router.py`、`service.py`、`repository.py`（再設定トークン）、`models.py`、`schemas.py`、`session.py`（Cookie の発行と読み取り）、`dependencies.py`（ログイン必須・利用開始済み必須・管理者必須）、`mails.py`（確認・再設定・変更通知メールの文面）
-- `app/features/oauth/` — `router.py`、`service.py`、`matching.py`（照合の判断）、`pkce.py`、`state_cookie.py`、`providers/google.py`・`line.py`・`x.py`
-- `app/features/users/` — `router.py`、`admin_router.py`、`service.py`、`repository.py`、`models.py`、`schemas.py`、`policy.py`、`level.py`（レベル計算）、`avatar.py`（画像の検証と作り直し）、`profile_view.py`（ユーザーページの組み立て）
+- `app/features/auth/` — `router.py`、`service.py`、`repository.py`（再設定トークン）、`models.py`、`schemas.py`、`session.py`（Cookie の発行と読み取り）、`dependencies.py`（ログイン必須・利用開始済み必須・管理者必須）、`password_rules.py`（72バイト上限と確認欄との一致）、`mails.py`（確認・再設定メールの文面）
+- `app/features/oauth/` — `router.py`、`service.py`、`schemas.py`、`dependencies.py`、`matching.py`（照合の判断）、`next_path.py`（ログイン後の行き先）、`pkce.py`、`state_cookie.py`、`providers/base.py`（各社に共通の型と HTTP のやり取り）・`google.py`・`line.py`・`x.py`
+- `app/features/users/` — `router.py`、`admin_router.py`、`service.py`、`repository.py`、`models.py`、`schemas.py`、`policy.py`、`level.py`（レベル計算）、`avatar.py`（画像の検証と作り直し）、`upload.py`（アップロードされた画像の読み取り）、`profile_update.py`（本人・管理者による会員情報の更新）、`profile_view.py`（ユーザーページの組み立て）、`mails.py`（メールアドレス変更の通知メールの文面）
 - `app/features/episodes/` — `router.py`、`service.py`、`repository.py`、`models.py`、`schemas.py`、`policy.py`、`cards.py`（カード表示の組み立て）
-- `app/features/comments/` — `router.py`、`service.py`、`repository.py`、`models.py`、`schemas.py`、`policy.py`
-- `app/features/ai/` — `router.py`、`service.py`、`repository.py`、`models.py`、`schemas.py`、`prompt.py`、`claude_client.py`
+- `app/features/comments/` — `router.py`、`service.py`、`repository.py`、`models.py`、`schemas.py`、`policy.py`、`comment_view.py`（コメント表示の組み立て）
+- `app/features/ai/` — `router.py`、`service.py`、`repository.py`、`models.py`、`schemas.py`、`dependencies.py`、`prompt.py`、`claude_client.py`
 - `app/features/contact/` — `router.py`、`service.py`、`repository.py`、`models.py`、`schemas.py`、`mails.py`
 - `app/features/sitemap/` — `router.py`、`xml.py`
 - `migrations/` — Alembic の設定と初期マイグレーション
-- `tests/unit/`、`tests/integration/`、`tests/conftest.py`、`tests/support/`
+- `tests/unit/`（`app/` と同じ構成）、`tests/integration/`（機能名ごとの `test_*.py` と `conftest.py`）、`tests/support/`（テスト用の環境・DB・会員やエピソードの作成・偽の送信先などの補助）
 
 機能間の依存（循環させない）
-- router → 組み立てファイル（`episodes/cards.py`・`users/profile_view.py`）→ 各 service の一方向。service から組み立てファイルを import しない
+- router → 組み立てファイル（`episodes/cards.py`・`users/profile_view.py`・`comments/comment_view.py`）→ 各 service の一方向。service から組み立てファイルを import しない
 - `users.service` と `episodes.service` は互いを import しない。`comments.service → episodes.service`（閲覧可否の確認）、`ai.service`・`auth.service`・`oauth.service → users.service`、`oauth.service → auth`（セッションの発行）の向きだけを許す
 - 一括取得の関数：users `get_summaries(user_ids)`、episodes `sum_body_bytes(user_ids)`・`like_stats(episode_ids, viewer_id)`、comments `count_by_episode(episode_ids)`。1ページのクエリ数が件数に依存しないようにする
 - 「コメントした投稿」は、comments.service が「ある会員がコメントした episode_id と最後のコメント時刻」のサブクエリを返し、episodes.repository がそれを絞り込みと並び順に使う（architecture.md「絞り込み用のサブクエリ」）
@@ -279,12 +279,12 @@ SNSログイン
 フロントエンド `frontend/`
 - `index.html`、`src/main.tsx`、`src/index.css`
 - `src/app/` — `router.tsx`、`AppLayout.tsx`（メニューとフッター）、`GuestLayout.tsx`、`guards.tsx`、`ErrorPages.tsx`
-- `src/lib/` — `apiClient.ts`、`relativeTime.ts`、`dates.ts`、`pageNumbers.ts`、`safeNext.ts`、`ui/`（Pagination・FlashMessage・Avatar・入力部品）
-- `src/features/auth/`、`episodes/`、`comments/`、`users/`、`admin/`、`contact/`、`ai/`、`static/` — 画面・部品・`api.ts`・`types.ts`・純粋関数
+- `src/lib/` — `apiClient.ts`、`queryClient.ts`、`useAuth.ts`（ログイン状態）、`useSubmit.ts`（送信と欄ごとのエラー）、`flash.tsx`（完了文言）、`describeError.ts`、`memberData.ts`、`relativeTime.ts`、`dates.ts`、`useNow.ts`、`pageNumbers.ts`、`recordId.ts`（URL の番号の読み取り）、`safeNext.ts`、`types.ts`、`ui/`（Pagination・PastLastPage・Avatar・Spinner・入力部品の FormField・FormError・TextField・URL を読む `usePageParam` と `useIdParam`）
+- `src/features/auth/`、`episodes/`、`comments/`、`users/`、`admin/`、`contact/`、`ai/`、`static/` — 画面・部品・`api.ts`（その機能の API 呼び出し）・`types.ts`・純粋関数。本人と管理者で共通のアカウント入力は `users/` に置く（`AccountFields.tsx`・`accountRules.ts`・`useAccountDraft.ts`）
 - `public/img/`、`public/manifest.json`、`public/robots.txt`
 
 その他
-- `e2e/` — `playwright.config.ts`、`tests/*.spec.ts`、`support/`（スタブサーバー・シード投入・メール取得）、`seed-data.json`
+- `e2e/` — `playwright.config.ts`、`ports.ts`（アプリと補助サーバーのポート）、`tests/*.spec.ts`、`tests/support.ts`（シードの読み取り・ログイン・メール取得などの補助）、`support/`（スタブサーバー・シード投入・起動スクリプト）、`seed-data.json`
 - `vercel.json`、`docker-compose.yml`、`.env.example`、`.github/workflows/ci.yml`、`README.md`
 
 ### 判断済みの論点
@@ -303,12 +303,12 @@ SNSログイン
 
 ### 【要確認】（既定値で進め、後から変えられるようにしておく）
 
-- AIモデルの既定は `claude-opus-5-6`。300文字の清書なので、費用を抑えるなら `claude-haiku-5-5` へ環境変数で変更できる（単価は約40分の1）
+- AIモデルの既定は `claude-opus-5-6`。300文字の清書なので、費用を抑えるなら `claude-haiku-5-5` へ環境変数で変更できる（単価は約40分の1）。→ 本番は `claude-opus-5-6` のまま使う
 - AI生成の上限（1人20回/日、全体200回/日）は妥当か
 - LINE ログインではメールアドレスを使わない（同じアドレスで登録済みでも別の会員になる）。旧サイトはメールアドレスで紐づけていた
 - お問い合わせの控えに本文を載せ続けるか（載せなければ踏み台化の余地がなくなる）
 - 旧サイトのデータ移行は行わない（スコープ外）。必要なら別プランにする
-- Vercel の `services` はベータ機能。実際の Vercel 上での動作は、このリポジトリからは確認できない。動かない場合は 3.1 の逃げ道（backend がフロントも配信する）に切り替える
+- Vercel の `services` はベータ機能。→ 本番（Hobby プラン）でこの構成が動いている。今後使えなくなった場合は 3.1 の逃げ道（backend がフロントも配信する）に切り替える
 
 ## 4. テスト影響範囲
 
@@ -324,7 +324,7 @@ SNSログイン
 
 - users/level: 経験値 0→レベル1（0/500）、499→レベル1（499/500）、500→レベル2（0/510）、1009→レベル2（509/510）、1010→レベル3（0/520）、2060→レベル5（0/540。切り捨てを毎回行うことの確認）、4865→レベル9（582/583）、4866→レベル10（0/594）。バッジ: レベル 1・9→1、10・19→10、99→90、100・149→100、150→150、499→450、500・999→500
 - users/policy: 利用開始済み（確認済み／SNSのIDあり／どちらもなし）、SNSだけの会員（パスワードなし）、メールアドレス変更可否、自分自身の削除・自分の `admin` 削除の拒否
-- users/avatar: JPEG・PNG・GIF・WebP を受理して WebP を返す／長辺 512px はそのまま・513px は縮小／1,048,576バイトは受理・+1バイトは拒否／SVG・テキスト・壊れた画像・画像を装った HTML・BMP は拒否／4,000万画素を超える画像は拒否／付帯情報（EXIF）が出力に残らない／アニメーションGIFは先頭の1枚になる
+- users/avatar: JPEG・PNG・GIF・WebP を受理して WebP を返す／長辺 512px はそのまま・513px は縮小／1,048,576バイトは受理・+1バイトは拒否／SVG・テキスト・壊れた画像・画像を装った HTML・BMP は拒否／1,600万画素を超える画像は拒否／付帯情報（EXIF）が出力に残らない／アニメーションGIFは先頭の1枚になる
 - episodes/policy: 閲覧（公開は誰でも／非公開は作成者・管理者のみ／作成者が削除済みの非公開は管理者のみ）、一覧に並べる（公開 or 作成者。管理者でも他人の非公開は不可）、編集・公開切り替え（作成者のみ。管理者でも不可）、削除（作成者・管理者）
 - comments/policy: 削除は投稿者のみ（管理者・エピソードの作成者でも不可）
 - ai/prompt: 入力した7項目がすべて指示文に入る／空の項目は省かれる／全項目が空でも指示文が成立する／「300文字以内」と「本文のみ」の条件を含む／面白ポイントは入らない
@@ -358,11 +358,14 @@ SNSログイン
 - admin: 一覧（50件ずつ）・更新・削除・ロール付与と削除／更新で重複メールは 422・メールアドレスを変えると未確認に戻る・SNSだけの会員のメールアドレスは変えられない（422）／付与済みロールの再付与・未所持ロールの削除は成功（結果は変わらない）／自分自身の削除と自分の `admin` 削除は 422／会員を削除してもエピソードとコメントは残る／`INITIAL_ADMIN_EMAIL`：確認済みで管理者0人のときログインで付く・未確認なら付かない・管理者がすでにいれば付かない・設定が空なら誰にも付かない・メール確認の完了時にも付く
 - ai: 成功で本文を返し回数が1増える／20回目は成功・21回目は 429 と規定の文言／24時間より前の分は数えない／サイト全体の上限ちょうどは成功・超過は 429／19回使用済みで同時に2回呼ぶと成功は1回だけ／Claude 側のエラー・タイムアウト・拒否・`max_tokens` 打ち切り・本文なしは 502 で、回数は数える／キー未設定は 503／201文字の項目は 422／1001文字以上の生成文は1000文字で切る／Claude クライアントは指定のモデル・`max_tokens`・指示文でリクエストし、応答から本文を取り出す（HTTPの境界を差し替えて検証）
 - oauth: redirect が `state` と PKCE 付きで各社の認可URLへ移し、Cookie を付ける／`next` を渡すとログイン後にそのページへ移る（クエリは元の形のまま）／サイトの外・ログイン画面を指す `next` や長すぎる `next` は `/episode` に置き換わる／いちばん長い `next` でも Cookie が 4KB に収まる／失敗して戻るときも `next` を持ち帰る（別のSNSで始めたものは持ち帰らない）／callback 成功（新規・既存・紐づけ）で `/episode` へ移り、セッション Cookie が付き、新規会員は利用開始済みで一般ロールを持つ／同じSNS IDで2回目は同じ会員／Google の確認済みメールで、確認済みの既存会員に紐づく／相手が未確認の会員なら紐づかず、その会員のメールアドレスが外れ、新しい会員ができる（攻撃の再現：確認済みの会員が Google と連携 → メールアドレスを被害者のものに変更 → 被害者が X でログイン → 被害者は別の新しい会員になり、攻撃者の Google ログインでは被害者の会員に入れない）／`email_verified` が偽ならメールアドレスを保存せず紐づけもしない／LINE はメールアドレスを保存せず、同じアドレスの会員がいても別の会員になる／LINE で作った会員は `INITIAL_ADMIN_EMAIL` と関係なく管理者にならない／メールアドレスなしの会員を2人作れる／紐づけ先が同じプロバイダの別IDを持つときは `/login?error=` へ／`error=access_denied`・state 不一致・state Cookie なし・トークン交換の失敗・設定なしは `/login?error={provider}` へ（外部へのHTTPは境界を差し替え）／`GET /api/auth/providers`：設定済みのSNSだけを決まった順で返す（ID とシークレットの両方がそろって初めて設定済み）・1つも無ければ空の一覧・応答にクライアントIDやシークレットを含めない・一覧に無いSNSは redirect でも認可画面へ移さない
-- contact: 保存され、管理者宛（Reply-To が送信者）と送信者宛の2通が送られる／件名255・本文1000・メールアドレス255文字は可、1つ超えると 422／必須欠け・不正なメールアドレス・改行入りのメールアドレスは 422／同じ接続元で6回目、同じ送信者アドレスで4回目は 429／管理者宛の送信失敗は 502 でも保存は残る／送信者宛だけ失敗は 201 で `mail_sent: false`
+- contact: 保存され、管理者宛（Reply-To が送信者）と送信者宛の2通が送られる／件名255・本文1000・メールアドレス255文字は可、1つ超えると 422／必須欠け・不正なメールアドレス・改行入りのメールアドレスは 422／同じ接続元で6回目、同じ送信者アドレスで4回目は 429（接続元の 429 は `Retry-After` に残り秒数が入る）／管理者宛の送信失敗は 502 でも保存は残る／送信者宛だけ失敗は 201 で `mail_sent: false`
+- lib/rate_limit（`enforce`）: 上限ちょうどまでは通し、超えたら 429 と CM0-04 の文言で断る／断るときは期間の残り秒数を `Retry-After` で知らせる／期間が明ける直前までは断り、明けたら再び通す
 - sitemap: トップと公開エピソードの `/episode/show/{id}` を含み、非公開を含まない／上限を超えた分は新しい順に切り捨てて警告を記録し、上限ちょうどでは記録しない
 - 基盤: マイグレーションを空のDBに適用でき、モデルの定義と差分がない／2つの接続から同時に適用しても1回だけ適用され、どちらも成功する／422 の応答に入力値（パスワードなど）が含まれない／500 の応答は固定の文言と `request_id` だけ／本番設定で必須の設定が欠けていると全APIが 503／`/api/health` は真偽値だけを返す
 
 ### 単体（Vitest）`frontend/tests/unit/`
+
+置き場所は `src/` と同じ構成にする（`src/features/episodes/summary.ts` → `tests/unit/features/episodes/summary.test.ts`）。下の見出しは `features/` を省いて書く。
 
 - episodes/summary: 空でない項目だけを「、」でつなぐ・全部空なら空文字・空白だけの項目は除く
 - episodes/kishotenketsu: 4項目を改行でつなぐ（空の項目があっても行は保つ）／各400文字なら1603文字のまま返す
@@ -371,11 +374,17 @@ SNSログイン
 - episodes/share: 共有URLに「タイトル - 本文 #エピソード #epimaker」が URL エンコードされて入る（改行・`#`・`&` を含む本文）
 - episodes/aiTitle: 末尾に「 (AI作成)」を付ける／すでに付いていれば付けない／193文字は付けて200文字・194文字は付けない
 - users/badge: バッジのレベルから画像パスを求める
+- users/avatarRules: 1MBちょうどまでは止めない・1バイトでも超えたら欄に出す文言を返す・選んでいなければ問題なし
+- users/accountRules: 保存されている内容を入力欄の初期値にする（無い項目は空欄・画像は未選択）／メールアドレスを持つ会員が空にしたら欄のエラー・変えられない会員（メールアドレスを持っていても）やまだ持たない会員の空欄は誤りにしない／1MBを超える画像はほかの誤りと同時に出す
+- comments/visibleComments: 読み込み済みのコメントと、この画面で投稿した分を重複なく古い順に並べる／すべて読み込み済みで投稿より後に取り直してあれば、サーバーの一覧に無い分は出さない／読み込んでいないページがある間は出し続ける／この画面で削除した分は出さない
 - lib/relativeTime: 0秒と未来→「1秒前」、59秒→「59秒前」、60秒→「1分前」、59分・60分（1時間前）、23時間・24時間（1日前）、6日・7日（1週間前）、29日（4週間前）・30日（1ヶ月前）、364日（12ヶ月前）・365日（1年前）
 - lib/dates: 日付を日本時間の「年/月/日」にする（UTCで日付が変わる前後）
 - lib/pageNumbers: 1ページだけなら空／先頭・末尾・現在±3と「...」の並び（1・中間・最終ページ）／「表示中： 11 から 20 件目、全： 25 件」の範囲
+- auth/socialLoginHref: 開こうとしていたページが無ければ行き先を付けない／あればサーバーへ預ける（クエリつきはまるごと1つの値として渡す）／サイトの外やログイン画面を指す行き先・「みんなの投稿」は付けない
+- auth/rememberedNext: メール確認の前に開こうとしていたページを、同じ会員が24時間以内に読めば返す／別の会員・24時間後・確認待ち画面や確認リンク自身・外部サイトのURL・壊れた保存値は使わない
 - auth/visibleProviders: 設定済みと分かったSNSだけを画面の並び順で返す／0件・まだ分かっていない間は空／画面が知らないSNS名ではボタンを増やさない
 - lib/memberData: エピソードや会員の取得結果は捨てる／ログイン状態そのものと「サイトのデータ」の印があるものは残す／印が無ければ名前によらず捨てる
+- lib/recordId: URL の番号は1以上の整数（16桁まで）だけを受け付ける（0・先頭の0・17桁・数字以外・値なしは番号にしない）
 - lib/safeNext: `/episode/show/1` は通す／`//evil.example`・`https://evil.example`・`/\evil`・空は `/episode` にする
 - lib/apiClient: 422 の欄ごとのエラーを取り出す・401／403（`email_unverified`）／404／429／5xx（`request_id` つき）を区別する
 

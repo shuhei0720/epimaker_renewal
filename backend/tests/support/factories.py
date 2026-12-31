@@ -17,7 +17,7 @@ from app.features.episodes.models import Episode, EpisodeLike
 from app.features.users.models import ADMIN_ROLE, USER_ROLE, Role, User, UserRole
 from app.lib.config import get_settings
 from app.lib.passwords import hash_password
-from tests.support.environment import NOW
+from tests.support.clock import NOW
 
 PASSWORD = "password123"
 _PASSWORD_HASH = hash_password(PASSWORD, rounds=4)

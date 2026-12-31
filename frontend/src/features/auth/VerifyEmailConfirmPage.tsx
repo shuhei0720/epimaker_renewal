@@ -7,7 +7,7 @@ import { Spinner } from "../../lib/ui/Spinner.tsx";
 import { useAuth, useSetSession } from "../../lib/useAuth.ts";
 import { useSubmit } from "../../lib/useSubmit.ts";
 import { verifyEmail } from "./api.ts";
-import { takeRememberedNext } from "./nextPath.ts";
+import { takeRememberedNext } from "./rememberedNext.ts";
 
 // 確認メールのリンク先（AUTH-02）。ログイン中の会員として確認を完了し、元のページへ移す
 export function VerifyEmailConfirmPage() {

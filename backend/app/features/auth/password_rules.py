@@ -1,4 +1,4 @@
-"""新しいパスワードが満たすべき決まり（長さ以外）。"""
+"""新しいパスワードが満たすべき決まり（最小文字数以外：72バイト上限と、確認欄との一致）。"""
 
 from app.lib.errors import field_error
 from app.lib.passwords import is_acceptable_length

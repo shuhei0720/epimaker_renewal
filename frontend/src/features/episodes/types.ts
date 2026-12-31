@@ -1,6 +1,6 @@
 import type { Kishotenketsu } from "./kishotenketsu.ts";
 
-export type Author = {
+type Author = {
   id: number;
   name: string;
   avatar_url: string | null;

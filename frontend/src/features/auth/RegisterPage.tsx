@@ -4,13 +4,14 @@ import { GuestCard } from "../../app/GuestLayout.tsx";
 import { useFlash } from "../../lib/flash.tsx";
 import { FormError } from "../../lib/ui/FormError.tsx";
 import { FormField } from "../../lib/ui/FormField.tsx";
+import { TextField } from "../../lib/ui/TextField.tsx";
 import { useSetSession } from "../../lib/useAuth.ts";
 import { useSubmit } from "../../lib/useSubmit.ts";
-import { avatarProblem } from "../users/avatarRules.ts";
+import { AVATAR_ACCEPT, avatarProblem } from "../users/avatarRules.ts";
 import { register } from "./api.ts";
 import { SocialButtons } from "./SocialButtons.tsx";
 
-export const MAIL_NOT_SENT =
+const MAIL_NOT_SENT =
   "確認メールを送信できませんでした。「メールアドレス確認リンクの再送」をお試しください。";
 
 export function RegisterPage() {
@@ -48,27 +49,25 @@ export function RegisterPage() {
         }}
       >
         <FormError message={form.formError} />
-        <FormField label="名前" htmlFor="name" errors={form.fieldErrors.name}>
-          <input
-            id="name"
-            type="text"
-            autoComplete="name"
-            autoFocus
-            className="field"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </FormField>
-        <FormField label="メールアドレス" htmlFor="email" errors={form.fieldErrors.email}>
-          <input
-            id="email"
-            type="email"
-            autoComplete="username"
-            className="field"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </FormField>
+        <TextField
+          id="name"
+          label="名前"
+          type="text"
+          autoComplete="name"
+          autoFocus
+          value={name}
+          onChange={setName}
+          errors={form.fieldErrors.name}
+        />
+        <TextField
+          id="email"
+          label="メールアドレス"
+          type="email"
+          autoComplete="username"
+          value={email}
+          onChange={setEmail}
+          errors={form.fieldErrors.email}
+        />
         <FormField
           label="プロフィール画像（任意・1MBまで）"
           htmlFor="avatar"
@@ -77,35 +76,29 @@ export function RegisterPage() {
           <input
             id="avatar"
             type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp"
+            accept={AVATAR_ACCEPT}
             className="field"
             onChange={(event) => setAvatar(event.target.files?.[0] ?? null)}
           />
         </FormField>
-        <FormField label="パスワード" htmlFor="password" errors={form.fieldErrors.password}>
-          <input
-            id="password"
-            type="password"
-            autoComplete="new-password"
-            className="field"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </FormField>
-        <FormField
+        <TextField
+          id="password"
+          label="パスワード"
+          type="password"
+          autoComplete="new-password"
+          value={password}
+          onChange={setPassword}
+          errors={form.fieldErrors.password}
+        />
+        <TextField
+          id="password_confirmation"
           label="パスワードを再入力"
-          htmlFor="password_confirmation"
+          type="password"
+          autoComplete="new-password"
+          value={confirmation}
+          onChange={setConfirmation}
           errors={form.fieldErrors.password_confirmation}
-        >
-          <input
-            id="password_confirmation"
-            type="password"
-            autoComplete="new-password"
-            className="field"
-            value={confirmation}
-            onChange={(event) => setConfirmation(event.target.value)}
-          />
-        </FormField>
+        />
         <div className="flex items-center justify-end gap-4">
           <Link to={next ? `/login?next=${encodeURIComponent(next)}` : "/login"} className="link text-sm">
             既に登録済みの方

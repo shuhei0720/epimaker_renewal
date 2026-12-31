@@ -10,7 +10,7 @@ DETAILS = {
 }
 
 
-def mails():  # noqa: ANN201
+def mails() -> tuple[OutgoingMail, OutgoingMail]:
     return contact_mails(app_name="EpiMaker", admin_to="admin@example.com", **DETAILS)
 
 

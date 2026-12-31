@@ -4,14 +4,13 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.features.auth.dependencies import CurrentUser, require_admin
 from app.features.auth.schemas import MessageOut
 from app.features.auth.session import start_session
-from app.features.users import service
-from app.features.users.schemas import AdminUserInput, AdminUserOut, AdminUserRow
+from app.features.users import profile_update, service
+from app.features.users.schemas import AdminUpdateOut, AdminUserInput, AdminUserOut, AdminUserRow
 from app.features.users.upload import read_avatar_upload
 from app.lib.clock import get_now
 from app.lib.config import Settings, get_settings
@@ -21,12 +20,6 @@ from app.lib.pagination import Page, PageNumber, RecordId
 from app.lib.validation import parse_input
 
 router = APIRouter(prefix="/api/admin/users", tags=["admin"])
-
-
-class AdminUpdateOut(BaseModel):
-    user: AdminUserOut
-    email_changed: bool
-    notice_sent: bool
 
 
 @router.get("", response_model=Page[AdminUserRow])
@@ -62,7 +55,7 @@ def update_user(
     now: datetime = Depends(get_now),
 ) -> AdminUpdateOut:
     data = parse_input(AdminUserInput, {"name": name, "email": email, "bio": bio})
-    result = service.admin_update(
+    result = profile_update.admin_update(
         db,
         current.actor,
         user_id,
@@ -72,14 +65,7 @@ def update_user(
         settings=settings,
     )
     if result.email_changed and user_id == current.user.id:
-        start_session(
-            response,
-            settings,
-            user_id=current.user.id,
-            session_version=current.user.session_version,
-            remember=current.remember,
-            now=now,
-        )
+        start_session(response, settings, current.user, remember=current.remember, now=now)
     return AdminUpdateOut(
         user=service.admin_view(db, user_id),
         email_changed=result.email_changed,

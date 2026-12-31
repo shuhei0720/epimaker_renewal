@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { badgeImage } from "../../../src/features/users/badge.ts";
+import { badgeImage } from "../../../../src/features/users/badge.ts";
 
 // 配信するバッジ画像の一覧（public/ 配下のファイル名から求める。読み込みはしない）
-const SERVED = Object.keys(import.meta.glob("../../../public/img/badges/*.png")).map((path) =>
+const SERVED = Object.keys(import.meta.glob("../../../../public/img/badges/*.png")).map((path) =>
   path.replace(/^.*\/public/, ""),
 );
 

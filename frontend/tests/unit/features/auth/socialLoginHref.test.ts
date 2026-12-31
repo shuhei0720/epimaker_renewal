@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { socialLoginHref } from "../../../src/features/auth/socialLoginHref.ts";
+import { socialLoginHref } from "../../../../src/features/auth/socialLoginHref.ts";
 
 describe("socialLoginHref（SNSログインの開始URL。AUTH-08）", () => {
   it("開こうとしていたページが無ければ、行き先を付けない", () => {

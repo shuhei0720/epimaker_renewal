@@ -27,6 +27,10 @@ def public_only() -> ColumnElement[bool]:
     return Episode.is_public.is_(True)
 
 
+def authored_by(user_id: int) -> ColumnElement[bool]:
+    return Episode.user_id == user_id
+
+
 def public_or_owned_by(user_id: int) -> ColumnElement[bool]:
     """一覧に並べてよいもの：公開、または自分が作成者。"""
     return or_(Episode.is_public.is_(True), Episode.user_id == user_id)

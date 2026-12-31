@@ -1,16 +1,16 @@
 """認証：登録とメール確認（AUTH-01〜03）。"""
 
-import io
 import re
 
+import httpx
 from fastapi.testclient import TestClient
-from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.features.users.models import Role, User, UserAvatar, UserRole
 from tests.support.factories import login_as, logout, make_user
 from tests.support.fakes import FixedClock, RecordingMailer
+from tests.support.images import png_bytes
 
 VALID = {
     "name": "新しい会員",
@@ -20,16 +20,10 @@ VALID = {
 }
 
 
-def register(client: TestClient, **overrides: object):  # noqa: ANN201
+def register(client: TestClient, **overrides: object) -> httpx.Response:
     data = {**VALID, **overrides}
     files = data.pop("files", None)
     return client.post("/api/auth/register", data=data, files=files)
-
-
-def png_bytes() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (20, 20), (10, 120, 200)).save(buffer, format="PNG")
-    return buffer.getvalue()
 
 
 def token_from(mail_text: str) -> str:
@@ -82,7 +76,7 @@ def test_登録すると確認メールが1通送られる(client: TestClient, m
 
 
 def test_画像つきで登録するとプロフィール画像が保存される(client: TestClient, db: Session) -> None:
-    response = register(client, files={"avatar": ("me.png", png_bytes(), "image/png")})
+    response = register(client, files={"avatar": ("me.png", png_bytes((20, 20)), "image/png")})
 
     assert response.status_code == 201
     user_id = response.json()["user"]["id"]

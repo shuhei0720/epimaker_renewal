@@ -1,9 +1,8 @@
 """お問い合わせの API（ゲストも使える）。"""
 
 from datetime import datetime
-from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.features.contact import service
@@ -13,7 +12,7 @@ from app.lib.clock import get_now
 from app.lib.config import Settings, get_settings
 from app.lib.db import get_db
 from app.lib.mail import Mailer, get_mailer
-from app.lib.validation import parse_input
+from app.lib.validation import JsonBody, parse_input
 
 router = APIRouter(prefix="/api/contact", tags=["contact"])
 
@@ -23,7 +22,7 @@ DONE = "メールを送信しました。ご確認ください。"
 @router.post("", status_code=201, response_model=ContactOut)
 def submit_contact(
     request: Request,
-    payload: Annotated[dict[str, Any], Body()],
+    payload: JsonBody,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     mailer: Mailer = Depends(get_mailer),

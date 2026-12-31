@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Page } from "../../app/AppLayout.tsx";
 import { useFlash } from "../../lib/flash.tsx";
+import { USERS_KEY } from "../users/api.ts";
 import { createEpisode, EPISODES_KEY } from "./api.ts";
 import { EpisodeForm } from "./EpisodeForm.tsx";
 import { EMPTY_VALUES } from "./fields.ts";
@@ -17,7 +18,7 @@ export function CreatePage() {
         send={(values, isPublic) => createEpisode({ ...values, is_public: isPublic })}
         onSaved={() => {
           void client.invalidateQueries({ queryKey: [EPISODES_KEY] });
-          void client.invalidateQueries({ queryKey: ["users"] });
+          void client.invalidateQueries({ queryKey: [USERS_KEY] });
           flash.show("お疲れ様でした！エピソードを保存しました！");
         }}
       />

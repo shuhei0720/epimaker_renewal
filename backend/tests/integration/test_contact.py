@@ -1,6 +1,5 @@
-"""お問い合わせとサイトマップ（CT-01・02、UI-06、D-11）。"""
+"""お問い合わせ（CT-01・02）。"""
 
-import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
@@ -8,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from app.features.contact.models import Contact
 from tests.support.environment import ORIGIN
-from tests.support.factories import make_episode, make_user
 from tests.support.fakes import FixedClock, RecordingMailer
 
 VALID = {"title": "質問です", "body": "使い方を教えてください。", "email": "sender@example.com"}
@@ -86,6 +84,8 @@ def test_同じ接続元からは1時間に5回まで(client: TestClient, db: Se
     blocked = client.post("/api/contact", json={**VALID, "email": "sender9@example.com"})
     assert blocked.status_code == 429
     assert blocked.json()["message"] == "しばらく時間をおいて再度お試しください。"
+    # あと何秒待てばよいかを、応答のヘッダーで知らせる（期間は1時間）
+    assert blocked.headers["retry-after"] == "3600"
     assert count(db) == 5
 
 
@@ -124,65 +124,3 @@ def test_送信者宛てだけ失敗したら201でmail_sentがfalse(
     assert response.json()["mail_sent"] is False
     assert len(mailer.to(ADMIN_INBOX)) == 1
     assert count(db) == 1
-
-
-def test_サイトマップはトップと公開エピソードを含み非公開を含まない(
-    client: TestClient, db: Session
-) -> None:
-    author = make_user(db)
-    public = make_episode(db, user=author)
-    hidden = make_episode(db, user=author, is_public=False)
-
-    response = client.get("/sitemap.xml")
-
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("application/xml")
-    assert "<loc>http://testserver/</loc>" in response.text
-    assert f"<loc>http://testserver/episode/show/{public.id}</loc>" in response.text
-    assert f"/episode/show/{hidden.id}<" not in response.text
-    assert "<changefreq>weekly</changefreq>" in response.text
-
-
-def test_サイトマップは上限を超えた分を新しい順に切り捨てて警告を記録する(
-    client: TestClient,
-    db: Session,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    from app.features.episodes import service as episodes_service
-
-    monkeypatch.setattr(episodes_service, "SITEMAP_LIMIT", 2)
-    author = make_user(db)
-    oldest = make_episode(db, user=author)
-    newer = make_episode(db, user=author)
-    newest = make_episode(db, user=author)
-
-    with caplog.at_level("WARNING"):
-        response = client.get("/sitemap.xml")
-
-    assert response.status_code == 200
-    assert f"/episode/show/{newest.id}<" in response.text
-    assert f"/episode/show/{newer.id}<" in response.text
-    assert f"/episode/show/{oldest.id}<" not in response.text
-    assert any('"name": "sitemap.truncated"' in record.getMessage() for record in caplog.records)
-
-
-def test_サイトマップは上限ちょうどなら警告を記録しない(
-    client: TestClient,
-    db: Session,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    from app.features.episodes import service as episodes_service
-
-    monkeypatch.setattr(episodes_service, "SITEMAP_LIMIT", 2)
-    author = make_user(db)
-    first = make_episode(db, user=author)
-    second = make_episode(db, user=author)
-
-    with caplog.at_level("WARNING"):
-        response = client.get("/sitemap.xml")
-
-    assert f"/episode/show/{first.id}<" in response.text
-    assert f"/episode/show/{second.id}<" in response.text
-    assert not any("sitemap.truncated" in record.getMessage() for record in caplog.records)

@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.features.comments.models import Comment
 from app.features.episodes.models import Episode, EpisodeLike
-from tests.support.environment import NOW
+from tests.support.api import titles
+from tests.support.clock import NOW
 from tests.support.factories import login_as, make_comment, make_episode, make_like, make_user
 
 VALID = {"title": "夏の思い出", "body": "海へ行った話です。"}
@@ -40,10 +41,6 @@ LABELS = {
     "conclusion": "結",
     "body": "エピソード",
 }
-
-
-def titles(response) -> list[str]:  # noqa: ANN001
-    return [item["title"] for item in response.json()["items"]]
 
 
 def test_作成すると公開状態で保存され詳細に全項目が出る(client: TestClient, db: Session) -> None:

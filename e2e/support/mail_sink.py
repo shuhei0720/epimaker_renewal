@@ -13,15 +13,16 @@ from urllib.parse import parse_qs, urlsplit
 
 from aiosmtpd.controller import Controller
 
-SMTP_PORT = int(os.environ.get("MAIL_SINK_SMTP_PORT", "8025"))
-HTTP_PORT = int(os.environ.get("MAIL_SINK_HTTP_PORT", "8026"))
+# ポートは e2e/ports.ts で決め、playwright.config.ts が環境変数で渡す
+SMTP_PORT = int(os.environ["MAIL_SINK_SMTP_PORT"])
+HTTP_PORT = int(os.environ["MAIL_SINK_HTTP_PORT"])
 
 messages: list[dict] = []
 lock = threading.Lock()
 
 
 class Collector:
-    async def handle_DATA(self, server, session, envelope) -> str:  # noqa: N802
+    async def handle_DATA(self, server, session, envelope) -> str:
         parsed = message_from_bytes(envelope.content, policy=policy.default)
         text_part = parsed.get_body(preferencelist=("plain",))
         html_part = parsed.get_body(preferencelist=("html",))
@@ -40,7 +41,7 @@ class Collector:
 
 
 class Api(BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         url = urlsplit(self.path)
         if url.path == "/health":
             return self._send({"ok": True})

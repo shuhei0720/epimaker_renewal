@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.lib.db import Base
+from app.lib.errors import rate_limited
 
 CLEANUP_PROBABILITY = 0.01
 
@@ -62,6 +63,18 @@ def hit(
     db.commit()
     retry_after = max(1, math.ceil((current_expiry - now).total_seconds()))
     return RateLimitResult(allowed=count <= limit, retry_after=retry_after)
+
+
+def enforce(
+    db: Session, *, action: str, subject: str, limit: int, window: timedelta, now: datetime
+) -> None:
+    """1回分を数え、上限を超えていたら 429 を送出する。
+
+    `hit` と同じく、ここで直ちにコミットする。行のロックなど、他の変更より前に呼ぶこと。
+    """
+    result = hit(db, action=action, subject=subject, limit=limit, window=window, now=now)
+    if not result.allowed:
+        raise rate_limited(retry_after=result.retry_after)
 
 
 def reset(db: Session, *, action: str, subject: str) -> None:

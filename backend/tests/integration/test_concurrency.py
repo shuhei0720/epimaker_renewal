@@ -20,6 +20,7 @@ from app.features.episodes.models import Episode, EpisodeLike
 from app.features.oauth import service as oauth_service
 from app.features.oauth.matching import Profile
 from app.features.oauth.providers import PROVIDERS
+from app.features.users import profile_update
 from app.features.users import service as users_service
 from app.features.users.models import User
 from app.features.users.schemas import AdminUserInput, ProfileInput
@@ -28,7 +29,7 @@ from app.lib.config import get_settings
 from app.lib.errors import AppError
 from app.lib.passwords import hash_password, verify_password
 from app.lib.signed_tokens import issue_token
-from tests.support.environment import NOW
+from tests.support.clock import NOW
 from tests.support.factories import PASSWORD, make_episode, make_user
 from tests.support.fakes import RecordingMailer
 
@@ -136,7 +137,7 @@ def _verification_token(user: User) -> str:
 def _change_email_in(session: Session, user_id: int, email: str) -> None:
     user = session.get(User, user_id)
     assert user is not None
-    users_service.update_profile(
+    profile_update.update_profile(
         session,
         user,
         ProfileInput(name=user.name, email=email, current_password=PASSWORD),
@@ -209,7 +210,7 @@ def test_管理者によるメールアドレス変更の途中で確認が済�
         assert fresh is not None
         auth_service.verify_email(verifying, fresh, token, settings=get_settings(), now=NOW)
 
-        users_service.admin_update(
+        profile_update.admin_update(
             changing,
             Actor(id=admin_id, is_admin=True),
             member_id,

@@ -7,6 +7,8 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from typing import Protocol
 
+from fastapi import Depends
+
 from app.lib.config import Settings, get_settings
 from app.lib.logging import log_error
 
@@ -79,5 +81,5 @@ class SmtpMailer:
         return smtp
 
 
-def get_mailer() -> Mailer:
-    return SmtpMailer(get_settings())
+def get_mailer(settings: Settings = Depends(get_settings)) -> Mailer:
+    return SmtpMailer(settings)

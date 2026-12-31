@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AVATAR_TOO_LARGE, avatarProblem } from "../../../src/features/users/avatarRules.ts";
+import { AVATAR_TOO_LARGE, avatarProblem } from "../../../../src/features/users/avatarRules.ts";
 
 describe("プロフィール画像を送る前の確認", () => {
   it("1MBちょうどまでは止めない", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { medalFor } from "../../../src/features/episodes/medal.ts";
+import { medalFor } from "../../../../src/features/episodes/medal.ts";
 
 describe("ランキングのメダル", () => {
   it("1位は👑、2位は🥈、3位は🥉", () => {

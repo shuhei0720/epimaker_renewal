@@ -2,7 +2,7 @@ import { useState } from "react";
 import { GuestCard } from "../../app/GuestLayout.tsx";
 import { useFlash } from "../../lib/flash.tsx";
 import { FormError } from "../../lib/ui/FormError.tsx";
-import { FormField } from "../../lib/ui/FormField.tsx";
+import { TextField } from "../../lib/ui/TextField.tsx";
 import { useSubmit } from "../../lib/useSubmit.ts";
 import { forgotPassword } from "./api.ts";
 
@@ -29,17 +29,16 @@ export function ForgotPasswordPage() {
         }}
       >
         <FormError message={form.formError} />
-        <FormField label="メールアドレス" htmlFor="email" errors={form.fieldErrors.email}>
-          <input
-            id="email"
-            type="email"
-            autoComplete="username"
-            autoFocus
-            className="field"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </FormField>
+        <TextField
+          id="email"
+          label="メールアドレス"
+          type="email"
+          autoComplete="username"
+          autoFocus
+          value={email}
+          onChange={setEmail}
+          errors={form.fieldErrors.email}
+        />
         <div className="flex justify-end">
           <button type="submit" className="btn-primary" disabled={form.isPending}>
             パスワードリセットメールを送信

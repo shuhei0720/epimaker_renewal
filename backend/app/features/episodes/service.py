@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select
+from sqlalchemy import ColumnElement, Select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -106,7 +106,7 @@ def list_by_author(db: Session, author_id: int, viewer: Actor, *, page: int) -> 
     """本人には非公開も含め10件ずつ、他人には公開のみ5件ずつ。件数も併せて返す。"""
     is_self = viewer.id == author_id
     per_page = PER_PAGE if is_self else OTHERS_PER_PAGE
-    condition = Episode.user_id == author_id
+    condition = repository.authored_by(author_id)
     if not is_self:
         condition = condition & repository.public_only()
     offset, limit = page_window(page=page, per_page=per_page)
@@ -169,7 +169,7 @@ def list_for_sitemap(db: Session) -> Sequence[tuple[int, datetime]]:
     return rows[:SITEMAP_LIMIT]
 
 
-def _listable(viewer: Actor, *, public_only: bool):  # noqa: ANN202
+def _listable(viewer: Actor, *, public_only: bool) -> ColumnElement[bool]:
     if public_only:
         return repository.public_only()
     return repository.public_or_owned_by(viewer.id)

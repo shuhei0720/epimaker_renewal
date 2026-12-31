@@ -55,7 +55,7 @@ export async function refetchSession(
   return { ok: true, user: state.data?.user ?? null };
 }
 
-// ログイン・ログアウト・アカウント更新のあとに、覚えているログイン状態を入れ替える
+// ログイン・会員登録・メール確認のあとに、覚えているログイン状態を入れ替える
 export function useSetSession(): (user: Account | null) => void {
   const client = useQueryClient();
   return (user) => {

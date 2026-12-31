@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayWidth, excerpt } from "../../../src/features/episodes/excerpt.ts";
+import { displayWidth, excerpt } from "../../../../src/features/episodes/excerpt.ts";
 
 describe("カード本文の省略（表示幅450。全角は2、半角は1）", () => {
   it("全角225文字（幅450ちょうど）は省略しない", () => {

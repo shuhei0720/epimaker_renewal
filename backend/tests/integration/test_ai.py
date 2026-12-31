@@ -19,9 +19,10 @@ from app.features.ai.models import AiGeneration
 from app.features.ai.schemas import AiEpisodeInput
 from app.lib.config import get_settings
 from app.lib.errors import AppError
-from tests.support.environment import NOW
+from tests.support.clock import NOW
 from tests.support.factories import login_as, make_user
 from tests.support.fakes import FixedClock
+from tests.support.settings import with_settings
 
 URL = "/api/ai/episode"
 FAILED = "エピソードの生成中にエラーが発生しました。"
@@ -115,8 +116,7 @@ def test_24時間たてばまた生成できる(
 def test_サイト全体の上限ちょうどは成功し超えると429(
     app: FastAPI, client: TestClient, db: Session, generator: FakeGenerator
 ) -> None:
-    settings = get_settings().model_copy(update={"ai_global_daily_limit": 3})
-    app.dependency_overrides[get_settings] = lambda: settings
+    with_settings(app, ai_global_daily_limit=3)
 
     for _ in range(3):
         login_as(client, make_user(db))
@@ -230,7 +230,7 @@ class ClaudeStub:
         payload = body or message_body("スタブが返した本文")
 
         class Handler(BaseHTTPRequestHandler):
-            def do_POST(self) -> None:  # noqa: N802
+            def do_POST(self) -> None:
                 length = int(self.headers.get("content-length", "0"))
                 stub.requests.append(
                     {

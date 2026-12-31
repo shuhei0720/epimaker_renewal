@@ -1,10 +1,11 @@
 import { Link, useSearchParams } from "react-router";
 import { lastPage, pageItems, pageRange } from "../pageNumbers.ts";
+import { PAGE_PARAM } from "./usePageParam.ts";
 
-type Props = { page: number; perPage: number; total: number; param?: string };
+type Props = { page: number; perPage: number; total: number };
 
 // 一覧のページ送り（CM0-03）。1ページに収まるときは出さない
-export function Pagination({ page, perPage, total, param = "page" }: Props) {
+export function Pagination({ page, perPage, total }: Props) {
   const [searchParams] = useSearchParams();
   const last = lastPage(total, perPage);
   const items = pageItems(page, last);
@@ -12,8 +13,8 @@ export function Pagination({ page, perPage, total, param = "page" }: Props) {
 
   const hrefFor = (target: number): string => {
     const next = new URLSearchParams(searchParams);
-    if (target <= 1) next.delete(param);
-    else next.set(param, String(target));
+    if (target <= 1) next.delete(PAGE_PARAM);
+    else next.set(PAGE_PARAM, String(target));
     const query = next.toString();
     return query ? `?${query}` : "?";
   };

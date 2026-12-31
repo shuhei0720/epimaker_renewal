@@ -60,7 +60,9 @@ def register(
     now: datetime,
 ) -> Registration:
     check_new_password(data.password, data.password_confirmation)
-    _limit(db, "register:ip", ip, limit=10, window=timedelta(hours=1), now=now)
+    rate_limit.enforce(
+        db, action="register:ip", subject=ip, limit=10, window=timedelta(hours=1), now=now
+    )
     user = users_service.create_user(
         db,
         name=data.name,
@@ -121,8 +123,12 @@ def resend_verification(
     if user.email_verified_at is not None:
         return True
     subject = str(user.id)
-    _limit(db, "verify:minute", subject, limit=6, window=timedelta(minutes=1), now=now)
-    _limit(db, "verify:day", subject, limit=20, window=timedelta(days=1), now=now)
+    rate_limit.enforce(
+        db, action="verify:minute", subject=subject, limit=6, window=timedelta(minutes=1), now=now
+    )
+    rate_limit.enforce(
+        db, action="verify:day", subject=subject, limit=20, window=timedelta(days=1), now=now
+    )
     try:
         _send_verification(user, mailer=mailer, settings=settings, now=now)
     except MailError:
@@ -149,14 +155,20 @@ def forgot_password(
 ) -> None:
     """会員の有無・送信の成否にかかわらず、呼び出し側は同じ応答を返す。"""
     pair = f"{email}|{ip}"
-    _limit(db, "forgot:pair", pair, limit=1, window=timedelta(minutes=1), now=now)
+    rate_limit.enforce(
+        db, action="forgot:pair", subject=pair, limit=1, window=timedelta(minutes=1), now=now
+    )
     # 数える順番に意味がある。前の上限で断った分は、後ろの枠を減らさない
     # - 接続元（1時間）を先に数える：共有の接続元が混んでいただけの人を、1通も送らないまま
     #   下の「1日5回」で締め出さない
     # - 1つの接続元が同じアドレスへ送れるのは1日5回まで：アドレスごとの枠（20回/日）を、
     #   1つの接続元が時間をかけて使い切り、本人の再設定を止めることを防ぐ
-    _limit(db, "forgot:ip", ip, limit=10, window=timedelta(hours=1), now=now)
-    _limit(db, "forgot:pair:day", pair, limit=5, window=timedelta(days=1), now=now)
+    rate_limit.enforce(
+        db, action="forgot:ip", subject=ip, limit=10, window=timedelta(hours=1), now=now
+    )
+    rate_limit.enforce(
+        db, action="forgot:pair:day", subject=pair, limit=5, window=timedelta(days=1), now=now
+    )
     by_address = rate_limit.hit(
         db, action="forgot:email", subject=email, limit=20, window=timedelta(days=1), now=now
     )
@@ -230,14 +242,6 @@ def _send_verification(user: User, *, mailer: Mailer, settings: Settings, now: d
     )
     url = f"{settings.app_origin}/verify-email/confirm?token={token}"
     mailer.send(verification_mail(app_name=settings.app_name, to=user.email, url=url))
-
-
-def _limit(
-    db: Session, action: str, subject: str, *, limit: int, window: timedelta, now: datetime
-) -> None:
-    result = rate_limit.hit(db, action=action, subject=subject, limit=limit, window=window, now=now)
-    if not result.allowed:
-        raise rate_limited(retry_after=result.retry_after)
 
 
 def _hash_token(token: str) -> str:

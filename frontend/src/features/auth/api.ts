@@ -25,6 +25,8 @@ export type UpdatePasswordInput = {
 
 export const login = (input: LoginInput) => api.post<SessionOut>("/api/auth/login", input);
 
+export const logout = () => api.post("/api/auth/logout");
+
 export function register(input: RegisterInput) {
   const form = new FormData();
   form.append("name", input.name);

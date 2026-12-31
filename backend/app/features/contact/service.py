@@ -9,7 +9,7 @@ from app.features.contact.mails import contact_mails
 from app.features.contact.schemas import ContactInput
 from app.lib import rate_limit
 from app.lib.config import Settings
-from app.lib.errors import AppError, rate_limited
+from app.lib.errors import AppError
 from app.lib.logging import log_info
 from app.lib.mail import Mailer, MailError
 
@@ -37,11 +37,7 @@ def submit(
     """
     limits = ((PER_IP, ip), (PER_ADDRESS, data.email), (SITE_WIDE, "all"))
     for (action, limit, window), subject in limits:
-        result = rate_limit.hit(
-            db, action=action, subject=subject, limit=limit, window=window, now=now
-        )
-        if not result.allowed:
-            raise rate_limited(retry_after=result.retry_after)
+        rate_limit.enforce(db, action=action, subject=subject, limit=limit, window=window, now=now)
 
     contact = repository.add(db, title=data.title, body=data.body, email=data.email)
     contact_id = contact.id

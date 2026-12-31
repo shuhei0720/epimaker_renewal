@@ -1,8 +1,8 @@
 import { Avatar } from "../../lib/ui/Avatar.tsx";
 import { FormField } from "../../lib/ui/FormField.tsx";
-import { avatarProblem } from "./avatarRules.ts";
-
-export type AccountValues = { name: string; email: string; bio: string; avatar: File | null };
+import { TextField } from "../../lib/ui/TextField.tsx";
+import type { AccountValues } from "./accountRules.ts";
+import { AVATAR_ACCEPT, avatarProblem } from "./avatarRules.ts";
 
 type Props = {
   values: AccountValues;
@@ -12,24 +12,7 @@ type Props = {
   canChangeEmail: boolean;
 };
 
-export const EMAIL_LOCKED = "SNSログインの会員はメールアドレスを変更できません。";
-const EMAIL_REQUIRED = "メールアドレスは必ず指定してください。";
-
-// 送る前に画面で分かる入力の誤り（欄の名前 → 文言）。空なら送ってよい
-export function accountProblems(
-  values: AccountValues,
-  account: { email: string | null; can_change_email: boolean },
-): Record<string, string[]> {
-  const problems: Record<string, string[]> = {};
-  const avatar = avatarProblem(values.avatar);
-  if (avatar) problems.avatar = [avatar];
-  // メールアドレスを持つ会員が空にした場合。空のまま送ると「変更なし」と扱われ、
-  // 変わっていないのに「保存されました」と出てしまう
-  if (account.can_change_email && account.email && values.email.trim() === "") {
-    problems.email = [EMAIL_REQUIRED];
-  }
-  return problems;
-}
+const EMAIL_LOCKED = "SNSログインの会員はメールアドレスを変更できません。";
 
 // 名前・メールアドレス・プロフィール画像・自己紹介の入力欄（本人の編集と管理者の編集で共通）
 export function AccountFields({ values, onChange, errors, avatarUrl, canChangeEmail }: Props) {
@@ -40,32 +23,26 @@ export function AccountFields({ values, onChange, errors, avatarUrl, canChangeEm
 
   return (
     <>
-      <FormField label="名前" htmlFor="name" errors={errors.name}>
-        <input
-          id="name"
-          type="text"
-          autoComplete="name"
-          className="field"
-          value={values.name}
-          onChange={(event) => set("name", event.target.value)}
-        />
-      </FormField>
-      <FormField
+      <TextField
+        id="name"
+        label="名前"
+        type="text"
+        autoComplete="name"
+        value={values.name}
+        onChange={(value) => set("name", value)}
+        errors={errors.name}
+      />
+      <TextField
+        id="email"
         label="メールアドレス"
-        htmlFor="email"
+        type="email"
+        autoComplete="username"
+        disabled={!canChangeEmail}
+        value={values.email}
+        onChange={(value) => set("email", value)}
         errors={errors.email}
         hint={canChangeEmail ? null : <span className="text-slate-500">{EMAIL_LOCKED}</span>}
-      >
-        <input
-          id="email"
-          type="email"
-          autoComplete="username"
-          className="field"
-          disabled={!canChangeEmail}
-          value={values.email}
-          onChange={(event) => set("email", event.target.value)}
-        />
-      </FormField>
+      />
       <FormField
         label="プロフィール画像（1MBまで）"
         htmlFor="avatar"
@@ -76,7 +53,7 @@ export function AccountFields({ values, onChange, errors, avatarUrl, canChangeEm
           <input
             id="avatar"
             type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp"
+            accept={AVATAR_ACCEPT}
             className="field"
             onChange={(event) => set("avatar", event.target.files?.[0] ?? null)}
           />

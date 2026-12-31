@@ -2,13 +2,11 @@
 
 import os
 import secrets
-from datetime import UTC, datetime
 
-from tests.support.database import test_database_url
+from tests.support.database import resolve_test_database_url
 
 ORIGIN = "http://testserver"
-NOW = datetime(2026, 6, 1, 3, 0, 0, tzinfo=UTC)
-TEST_URL = test_database_url()
+TEST_URL = resolve_test_database_url()
 os.environ.update(
     {
         "DATABASE_URL": TEST_URL,

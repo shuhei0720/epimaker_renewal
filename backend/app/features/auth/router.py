@@ -1,9 +1,9 @@
 """認証の API。"""
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, File, Form, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.features.auth import service
@@ -28,11 +28,9 @@ from app.lib.clock import get_now
 from app.lib.config import Settings, get_settings
 from app.lib.db import get_db
 from app.lib.mail import Mailer, get_mailer
-from app.lib.validation import parse_input
+from app.lib.validation import JsonBody, parse_input
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
-
-JsonBody = Annotated[dict[str, Any], Body()]
 
 
 @router.post("/register", status_code=201, response_model=RegisterOut)
@@ -68,14 +66,7 @@ def register(
         now=now,
     )
     user = result.user
-    start_session(
-        response,
-        settings,
-        user_id=user.id,
-        session_version=user.session_version,
-        remember=False,
-        now=now,
-    )
+    start_session(response, settings, user, remember=False, now=now)
     return RegisterOut(
         user=users_service.to_account(user, is_admin=False), mail_sent=result.mail_sent
     )
@@ -92,14 +83,7 @@ def login(
 ) -> SessionOut:
     data = parse_input(LoginInput, payload)
     user = service.login(db, data, ip=client_ip(request, settings), settings=settings, now=now)
-    start_session(
-        response,
-        settings,
-        user_id=user.id,
-        session_version=user.session_version,
-        remember=data.remember,
-        now=now,
-    )
+    start_session(response, settings, user, remember=data.remember, now=now)
     is_admin = users_service.is_admin(db, user.id)
     return SessionOut(user=users_service.to_account(user, is_admin=is_admin))
 
@@ -197,12 +181,5 @@ def update_password(
     data = parse_input(UpdatePasswordInput, payload)
     service.update_password(db, current.user, data, settings=settings, now=now)
     # 他の端末は無効になる。操作した端末だけ新しい Cookie でログインを続ける
-    start_session(
-        response,
-        settings,
-        user_id=current.user.id,
-        session_version=current.user.session_version,
-        remember=current.remember,
-        now=now,
-    )
+    start_session(response, settings, current.user, remember=current.remember, now=now)
     return MessageOut(message="保存されました")

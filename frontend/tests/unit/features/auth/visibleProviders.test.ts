@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { visibleProviders } from "../../../src/features/auth/visibleProviders.ts";
+import { visibleProviders } from "../../../../src/features/auth/visibleProviders.ts";
 
 const ALL = [{ id: "google" }, { id: "line" }, { id: "x" }] as const;
 

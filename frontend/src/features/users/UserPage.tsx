@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Page } from "../../app/AppLayout.tsx";
 import { ErrorView, NotFoundPage } from "../../app/ErrorPages.tsx";
 import { Avatar } from "../../lib/ui/Avatar.tsx";
 import { Spinner } from "../../lib/ui/Spinner.tsx";
+import { useIdParam } from "../../lib/ui/useIdParam.ts";
 import { usePageParam } from "../../lib/ui/usePageParam.ts";
 import { EpisodeList } from "../episodes/EpisodeList.tsx";
 import { getUserPage, listUserEpisodes, USERS_KEY } from "./api.ts";
@@ -33,8 +34,7 @@ function TabPanel({ userId, tab }: { userId: number; tab: UserTab }) {
 
 // ユーザーページ（PF-01・PF-02）
 export function UserPage() {
-  const { id = "" } = useParams();
-  const userId = /^[1-9]\d{0,15}$/.test(id) ? Number(id) : null;
+  const userId = useIdParam();
   const tab = useTab();
   const query = useQuery({
     queryKey: [USERS_KEY, userId, "page"],

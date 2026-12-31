@@ -1,7 +1,7 @@
 # epimaker_renewal
 
 エピソード（体験談）を書いて共有するサイト「EpiMaker」のリニューアル版です。
-旧サイト（Laravel）と同じ機能を、React と FastAPI で作り直しています。
+旧サイト（Laravel）と同じ機能を、React と FastAPI で作り直したものです。
 
 - フロントエンド：React 19 + TypeScript + Vite + Tailwind CSS（`frontend/`）
 - バックエンド：FastAPI + SQLAlchemy + PostgreSQL（`backend/`）
@@ -83,6 +83,7 @@ cd e2e && npm install && npm test
 - E2E は、**名前が `_test` で終わるデータベースにしか実行しません**（中身を作り直すため）。バックエンドのテストにも、テスト専用のデータベースを指定してください。
 - E2E はメールと Claude API を偽物（`e2e/support/`）に差し替えて動かします。本物への送信や課金は起きません。
 - 初めて E2E を動かすときは、ブラウザを入れます：`cd e2e && npx playwright install chromium`
+- E2E が使うポート（8010・8025・8026・8027）がふさがっているときは、環境変数 `E2E_PORT`・`MAIL_SINK_SMTP_PORT`・`MAIL_SINK_HTTP_PORT`・`CLAUDE_STUB_PORT` で変えられます（既定値は `e2e/ports.ts`）。
 - `main` へのプッシュとプルリクエストで、同じ内容を GitHub Actions（`.github/workflows/ci.yml`）が実行します。
 
 ## Vercel にデプロイする
@@ -145,7 +146,7 @@ Vercel の Project Settings → Environment Variables に登録します。変�
 
 - Google：`{APP_URL}/api/auth/google/callback`
 - LINE：`{APP_URL}/api/auth/line/callback`
-- X：`{APP_URL}/api/auth/x/callback`
+- X：`{APP_URL}/api/auth/x/callback`（現在の本番では使っていない。使う場合だけ登録する）
 
 ログイン画面と登録画面には、ID とシークレットの両方を登録したサービスのボタンだけが出ます。登録していないサービスのボタンは出ません。
 
@@ -155,8 +156,11 @@ Vercel の Project Settings → Environment Variables に登録します。変�
 2. 会員登録 → 確認メールのリンク → エピソードの作成 → 「AIで生成」まで通す
 3. `/login` など、トップ以外のURLを直接開いて画面が出ることを確かめる
 
-> `vercel.json` の `services` は Vercel のベータ機能です。この構成は Vercel 上での動作をまだ確かめていません。
-> 画面が出ない・API に届かない場合は、[設計書](.claude/plans/epimaker-renewal.md) の 3.1 にある代わりの構成
+自動操作のブラウザ（Playwright など）で本番を続けて開くと、Vercel の自動防御（Security Checkpoint）に止められ、
+「ブラウザの確認に失敗しました」と出て画面が開かないことがあります。アプリの不具合ではありません（Vercel 側の確認で、通常のブラウザは自動で通過する仕組みです）。
+
+> `vercel.json` の `services` は Vercel のベータ機能です（現在の本番は、この構成で動いています）。
+> 仕様の変更などで画面が出ない・API に届かなくなった場合は、[設計書](.claude/plans/epimaker-renewal.md) の 3.1 にある代わりの構成
 > （FastAPI がビルド済みの画面も配信する。環境変数 `FRONTEND_DIST` を使う）に切り替えられます。
 
 ### 旧サイトからの切り替え

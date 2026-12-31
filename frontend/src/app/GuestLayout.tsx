@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, Outlet } from "react-router";
 import { FlashMessage } from "../lib/flash.tsx";
 
-// ログイン・登録・再設定・お問い合わせ・規約類の枠。上部のロゴからトップへ戻れる（UI-03）
+// ログイン・登録・再設定・メール確認・規約類の枠。上部のロゴからトップへ戻れる（UI-03）
 export function GuestLayout() {
   return (
     <div className="flex min-h-screen flex-col items-center px-4 py-8">

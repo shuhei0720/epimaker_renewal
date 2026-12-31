@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from app.features.oauth.state_cookie import SavedState, issue_state, read_state
 from app.lib.config import Settings
-from tests.unit.features.auth.constants import NOW
+from tests.support.clock import NOW
 
 SETTINGS = Settings(_env_file=None, secret_key="k" * 32)
 STATE = SavedState(provider="google", state="st", verifier="ve", nonce="no")

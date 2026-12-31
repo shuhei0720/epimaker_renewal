@@ -9,7 +9,7 @@ from sqlalchemy.pool import NullPool
 DEPLOYED_ENVIRONMENTS = ("production", "preview")
 
 
-def test_database_url() -> str:
+def resolve_test_database_url() -> str:
     """テストに使ってよいDBのURLを返す。条件を満たさなければ実行を止める。"""
     if os.environ.get("VERCEL_ENV") in DEPLOYED_ENVIRONMENTS:
         raise RuntimeError("デプロイ環境ではテストを実行しません（VERCEL_ENV を確認してください）")

@@ -88,9 +88,8 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            // アカウント編集は、利用開始前でも開ける（メールアドレスを直せるようにするため）
+            // 利用開始前（メール未確認）でも開けるページ。アカウント編集でメールアドレスを直せるようにするため
             element: <RequireUser />,
-            // 利用開始前（メール未確認）でも開けるページ
             children: [
               { path: "/profile", element: <ProfilePage /> },
               { path: "/user/:id", element: <UserPage /> },

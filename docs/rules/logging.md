@@ -29,7 +29,7 @@ paths:
 | name | `機能.関数` 形式（例：`ai.generate_episode`） |
 | userId | 関連する主体のID |
 | requestId | リクエスト単位の相関ID |
-| err | `{ name, message }` に整形 |
+| err | `{ type, status }` に整形（例外の型と状態コードだけ。メッセージは入れない） |
 | ms | 所要時間 |
 
 ## 秘密値をログに流さない
@@ -45,5 +45,5 @@ AIへの入力文）は、いかなるログにも書かない。
 print("reset link generated", email, link)
 
 # ☑ 共通関数経由で要約のみ。リンク自体もアドレスの全体も記録しない
-log.info("auth.send_reset_link", email_domain=email.split("@")[1])
+log_info("auth.send_reset_link", email_domain=email.split("@")[1])
 ```

@@ -9,6 +9,8 @@ export type Comment = {
   can_delete: boolean;
 };
 
+export const COMMENTS_KEY = "comments";
+
 export const listComments = (episodeId: number, page: number) =>
   api.get<Page<Comment>>(`/api/episodes/${episodeId}/comments?page=${page}`);
 

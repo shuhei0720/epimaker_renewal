@@ -41,6 +41,12 @@ class AccountOut(BaseModel):
     can_change_email: bool
 
 
+class ProfileOut(BaseModel):
+    user: AccountOut
+    email_changed: bool
+    notice_sent: bool
+
+
 @dataclass(frozen=True)
 class UserSummary:
     """他の会員にも見せてよい最小限の情報（メールアドレスやSNSのIDは含めない）。"""
@@ -89,6 +95,12 @@ class AdminUserOut(BaseModel):
     bio: str | None
     can_change_email: bool
     roles: list[RoleOut]
+
+
+class AdminUpdateOut(BaseModel):
+    user: AdminUserOut
+    email_changed: bool
+    notice_sent: bool
 
 
 class AdminUserRow(BaseModel):

@@ -10,8 +10,11 @@ import { FieldErrors } from "../../lib/ui/FormField.tsx";
 import { Spinner } from "../../lib/ui/Spinner.tsx";
 import { useNow } from "../../lib/useNow.ts";
 import { useSubmit } from "../../lib/useSubmit.ts";
-import { deleteComment, listComments, postComment } from "./api.ts";
+import { EPISODES_KEY } from "../episodes/api.ts";
+import { USERS_KEY } from "../users/api.ts";
+import { COMMENTS_KEY, deleteComment, listComments, postComment } from "./api.ts";
 import type { Comment } from "./api.ts";
+import { visibleComments } from "./visibleComments.ts";
 
 const DELETED_USER = "削除されたユーザー";
 
@@ -61,7 +64,7 @@ export function CommentSection({ episodeId }: { episodeId: number }) {
   const [removed, setRemoved] = useState<number[]>([]);
 
   const query = useInfiniteQuery({
-    queryKey: ["comments", episodeId],
+    queryKey: [COMMENTS_KEY, episodeId],
     queryFn: ({ pageParam }) => listComments(episodeId, pageParam),
     initialPageParam: 1,
     getNextPageParam: (last) =>
@@ -71,9 +74,9 @@ export function CommentSection({ episodeId }: { episodeId: number }) {
   // コメントは取り直す（ほかの画面から戻ったときに、投稿・削除が反映されているように）。
   // 一覧のコメント数は、次に開いたときに取り直す
   const markListsStale = () => {
-    void client.invalidateQueries({ queryKey: ["comments", episodeId] });
-    void client.invalidateQueries({ queryKey: ["episodes"], refetchType: "none" });
-    void client.invalidateQueries({ queryKey: ["users"], refetchType: "none" });
+    void client.invalidateQueries({ queryKey: [COMMENTS_KEY, episodeId] });
+    void client.invalidateQueries({ queryKey: [EPISODES_KEY], refetchType: "none" });
+    void client.invalidateQueries({ queryKey: [USERS_KEY], refetchType: "none" });
   };
 
   const post = useSubmit((text: string) => postComment(episodeId, text), {
@@ -99,16 +102,13 @@ export function CommentSection({ episodeId }: { episodeId: number }) {
   // 続きの取得に失敗しただけなら、読み込み済みのコメントと入力欄は残す
   if (!query.data) return <ErrorView error={query.error} />;
 
-  // 読み込み済みのページと、この画面で投稿した分を、重複なく古い順に並べる
-  const loaded = query.data.pages.flatMap((page) => page.items);
-  const loadedIds = new Set(loaded.map((comment) => comment.id));
-  // すべて読み込み済みで、投稿より後に取り直してあれば、サーバーの一覧が正しい
-  // （別のタブや端末で消したコメントを、画面で足した分として出し続けない）
-  const stillNeeded = added
-    .filter(({ comment }) => !loadedIds.has(comment.id))
-    .filter(({ at }) => query.hasNextPage || at >= query.dataUpdatedAt)
-    .map(({ comment }) => comment);
-  const comments = [...loaded, ...stillNeeded].filter((comment) => !removed.includes(comment.id));
+  const comments = visibleComments({
+    loaded: query.data.pages.flatMap((page) => page.items),
+    added,
+    removed,
+    hasNextPage: query.hasNextPage,
+    dataUpdatedAt: query.dataUpdatedAt,
+  });
 
   return (
     <section aria-label="コメント" className="mt-6">

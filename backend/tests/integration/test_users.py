@@ -3,6 +3,7 @@
 import io
 from datetime import timedelta
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -10,7 +11,9 @@ from PIL import Image
 from sqlalchemy.orm import Session
 
 from app.features.users.models import UserAvatar
-from tests.support.environment import NOW, ORIGIN
+from tests.support.api import titles
+from tests.support.clock import NOW
+from tests.support.environment import ORIGIN
 from tests.support.factories import (
     PASSWORD,
     login_as,
@@ -20,19 +23,10 @@ from tests.support.factories import (
     make_user,
 )
 from tests.support.fakes import FixedClock, RecordingMailer
+from tests.support.images import png_bytes
 
 
-def png_bytes(size: tuple[int, int] = (30, 20)) -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", size, (10, 120, 200)).save(buffer, format="PNG")
-    return buffer.getvalue()
-
-
-def titles(response) -> list[str]:  # noqa: ANN001
-    return [item["title"] for item in response.json()["items"]]
-
-
-def patch_profile(client: TestClient, files: dict | None = None, **data: str):  # noqa: ANN201
+def patch_profile(client: TestClient, files: dict | None = None, **data: str) -> httpx.Response:
     return client.patch("/api/profile", data=data, files=files)
 
 

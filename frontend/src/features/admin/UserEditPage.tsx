@@ -1,16 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { useParams } from "react-router";
 import { Page } from "../../app/AppLayout.tsx";
 import { ErrorView, NotFoundPage } from "../../app/ErrorPages.tsx";
 import { describeError } from "../../lib/describeError.ts";
 import { useFlash } from "../../lib/flash.tsx";
 import { FormError } from "../../lib/ui/FormError.tsx";
 import { Spinner } from "../../lib/ui/Spinner.tsx";
+import { useIdParam } from "../../lib/ui/useIdParam.ts";
 import { SESSION_KEY } from "../../lib/useAuth.ts";
 import { useSubmit } from "../../lib/useSubmit.ts";
-import { accountProblems, AccountFields } from "../users/AccountFields.tsx";
-import type { AccountValues } from "../users/AccountFields.tsx";
+import { EPISODES_KEY } from "../episodes/api.ts";
+import { AccountFields } from "../users/AccountFields.tsx";
+import type { AccountValues } from "../users/accountRules.ts";
+import { USERS_KEY } from "../users/api.ts";
+import { SectionHeader } from "../users/SectionHeader.tsx";
+import { useAccountDraft } from "../users/useAccountDraft.ts";
 import { ADMIN_USERS_KEY, getUser, setRole, updateUser } from "./api.ts";
 import type { AdminUser } from "./api.ts";
 
@@ -19,16 +22,8 @@ const userKey = (id: number) => [ADMIN_USERS_KEY, "detail", id] as const;
 function EditForm({ user }: { user: AdminUser }) {
   const client = useQueryClient();
   const flash = useFlash();
-  const [values, setValues] = useState<AccountValues>({
-    name: user.name,
-    email: user.email ?? "",
-    bio: user.bio ?? "",
-    avatar: null,
-  });
-  const [fileKey, setFileKey] = useState(0);
-  // 送信を試みたあとは、入力を直すたびに確かめ直す（直した時点でエラーが消える）
-  const [checked, setChecked] = useState(false);
-  const problems = checked ? accountProblems(values, user) : {};
+  const draft = useAccountDraft(user);
+  const { values } = draft;
 
   const form = useSubmit((input: AccountValues) => updateUser(user.id, input), {
     fields: ["name", "email", "bio", "avatar"],
@@ -37,28 +32,22 @@ function EditForm({ user }: { user: AdminUser }) {
       // 自分自身を編集した場合もあるので、ログイン中の会員情報と一覧を取り直す
       void client.invalidateQueries({ queryKey: SESSION_KEY });
       void client.invalidateQueries({ queryKey: [ADMIN_USERS_KEY, "list"] });
-      void client.invalidateQueries({ queryKey: ["users"] });
-      void client.invalidateQueries({ queryKey: ["episodes"] });
-      setChecked(false);
-      setValues({ name: updated.name, email: updated.email ?? "", bio: updated.bio ?? "", avatar: null });
-      setFileKey((key) => key + 1);
+      void client.invalidateQueries({ queryKey: [USERS_KEY] });
+      void client.invalidateQueries({ queryKey: [EPISODES_KEY] });
+      draft.reset(updated);
       flash.show("保存されました");
     },
   });
 
   return (
     <section className="card p-4 sm:p-8">
-      <header className="mb-5">
-        <h2 className="text-lg font-bold text-slate-900">アカウント情報</h2>
-        <p className="mt-1 text-sm text-slate-600">アカウント情報とメールアドレスを更新できます</p>
-      </header>
+      <SectionHeader title="アカウント情報" description="アカウント情報とメールアドレスを更新できます" />
       <form
         noValidate
         className="max-w-xl space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          setChecked(true);
-          if (Object.keys(accountProblems(values, user)).length > 0) {
+          if (!draft.check()) {
             form.reset();
             return;
           }
@@ -67,10 +56,10 @@ function EditForm({ user }: { user: AdminUser }) {
       >
         <FormError message={form.formError} />
         <AccountFields
-          key={fileKey}
+          key={draft.fileKey}
           values={values}
-          onChange={setValues}
-          errors={{ ...form.fieldErrors, ...problems }}
+          onChange={draft.setValues}
+          errors={{ ...form.fieldErrors, ...draft.problems }}
           avatarUrl={user.avatar_url}
           canChangeEmail={user.can_change_email}
         />
@@ -147,8 +136,7 @@ function RoleTable({ user }: { user: AdminUser }) {
 
 // ユーザー編集（AD-02・AD-03）。パスワードの更新欄は出さない
 export function UserEditPage() {
-  const { id = "" } = useParams();
-  const userId = /^[1-9]\d{0,15}$/.test(id) ? Number(id) : null;
+  const userId = useIdParam();
   const query = useQuery({
     queryKey: userKey(userId ?? 0),
     queryFn: () => getUser(userId ?? 0),

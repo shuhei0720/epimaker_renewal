@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { api } from "../../lib/apiClient.ts";
 import { FlashMessage, useFlash } from "../../lib/flash.tsx";
 import { HOME_PATH } from "../../lib/safeNext.ts";
 import { FormError } from "../../lib/ui/FormError.tsx";
 import { FormField } from "../../lib/ui/FormField.tsx";
+import { TextField } from "../../lib/ui/TextField.tsx";
 import { useAuth } from "../../lib/useAuth.ts";
 import { useSubmit } from "../../lib/useSubmit.ts";
-
-type ContactInput = { title: string; body: string; email: string };
-type ContactResult = { message: string; mail_sent: boolean };
+import { sendContact } from "./api.ts";
+import type { ContactInput } from "./api.ts";
 
 const COPY_NOT_SENT =
   "お問い合わせを受け付けました。確認メールは送信できませんでしたが、内容は届いています。";
@@ -24,7 +23,7 @@ export function ContactPage() {
   const set = (name: keyof ContactInput) => (value: string) =>
     setValues((current) => ({ ...current, [name]: value }));
 
-  const form = useSubmit((input: ContactInput) => api.post<ContactResult>("/api/contact", input), {
+  const form = useSubmit(sendContact, {
     fields: ["title", "body", "email"],
     onSuccess: ({ message, mail_sent }) => {
       setValues(EMPTY);
@@ -73,15 +72,14 @@ export function ContactPage() {
             }}
           >
             <FormError message={form.formError} />
-            <FormField label="件名" htmlFor="title" errors={form.fieldErrors.title}>
-              <input
-                id="title"
-                type="text"
-                className="field"
-                value={values.title}
-                onChange={(event) => set("title")(event.target.value)}
-              />
-            </FormField>
+            <TextField
+              id="title"
+              label="件名"
+              type="text"
+              value={values.title}
+              onChange={set("title")}
+              errors={form.fieldErrors.title}
+            />
             <FormField label="本文" htmlFor="body" errors={form.fieldErrors.body}>
               <textarea
                 id="body"
@@ -91,16 +89,15 @@ export function ContactPage() {
                 onChange={(event) => set("body")(event.target.value)}
               />
             </FormField>
-            <FormField label="メールアドレス" htmlFor="email" errors={form.fieldErrors.email}>
-              <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                className="field"
-                value={values.email}
-                onChange={(event) => set("email")(event.target.value)}
-              />
-            </FormField>
+            <TextField
+              id="email"
+              label="メールアドレス"
+              type="email"
+              autoComplete="email"
+              value={values.email}
+              onChange={set("email")}
+              errors={form.fieldErrors.email}
+            />
             <button type="submit" className="btn-primary" disabled={form.isPending}>
               送信する
             </button>

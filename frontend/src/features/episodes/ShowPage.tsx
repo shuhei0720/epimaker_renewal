@@ -8,15 +8,18 @@ import { useFlash } from "../../lib/flash.tsx";
 import { relativeTime } from "../../lib/relativeTime.ts";
 import { Avatar } from "../../lib/ui/Avatar.tsx";
 import { Spinner } from "../../lib/ui/Spinner.tsx";
+import { useIdParam } from "../../lib/ui/useIdParam.ts";
 import { useNow } from "../../lib/useNow.ts";
 import { CommentSection } from "../comments/CommentSection.tsx";
+import { USERS_KEY } from "../users/api.ts";
 import { deleteEpisode, EPISODES_KEY, getEpisode, setVisibility } from "./api.ts";
-import { episodeKey, useEpisodeId } from "./EditPage.tsx";
-import { DELETED_USER } from "./EpisodeCardView.tsx";
+import { DELETED_USER, PrivateChip } from "./EpisodeCardView.tsx";
 import { FIVE_W_FIELDS, POINT_FIELD, STORY_FIELDS } from "./fields.ts";
 import { LikeButton } from "./LikeButton.tsx";
 import { shareUrl } from "./share.ts";
 import type { EpisodeDetail } from "./types.ts";
+
+const episodeKey = (id: number) => [EPISODES_KEY, "detail", id] as const;
 
 function OwnerActions({ episode }: { episode: EpisodeDetail }) {
   const client = useQueryClient();
@@ -29,7 +32,7 @@ function OwnerActions({ episode }: { episode: EpisodeDetail }) {
     onSuccess: (updated) => {
       client.setQueryData(episodeKey(episode.id), updated);
       void client.invalidateQueries({ queryKey: [EPISODES_KEY], refetchType: "none" });
-      void client.invalidateQueries({ queryKey: ["users"], refetchType: "none" });
+      void client.invalidateQueries({ queryKey: [USERS_KEY], refetchType: "none" });
       flash.show("エピソードの公開状態が変更されました。");
     },
     onError,
@@ -39,7 +42,7 @@ function OwnerActions({ episode }: { episode: EpisodeDetail }) {
     mutationFn: () => deleteEpisode(episode.id),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: [EPISODES_KEY] });
-      void client.invalidateQueries({ queryKey: ["users"] });
+      void client.invalidateQueries({ queryKey: [USERS_KEY] });
       flash.show("エピソードを削除しました！", { afterNavigation: true });
       navigate("/episode");
     },
@@ -96,7 +99,7 @@ function Breakdown({ episode }: { episode: EpisodeDetail }) {
 
 // 詳細画面（EP-07・EP-09〜11）
 export function ShowPage() {
-  const id = useEpisodeId();
+  const id = useIdParam();
   const now = useNow();
   const query = useQuery({
     queryKey: episodeKey(id ?? 0),
@@ -125,11 +128,7 @@ export function ShowPage() {
           <div className="min-w-0 flex-1">
             <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold break-words text-slate-900 sm:text-xl">
               {episode.title}
-              {episode.is_public ? null : (
-                <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                  非公開
-                </span>
-              )}
+              {episode.is_public ? null : <PrivateChip />}
             </h2>
             <p className="mt-3 text-sm break-words whitespace-pre-line text-slate-800 sm:text-base">
               {episode.body}

@@ -2,12 +2,14 @@
 
 import re
 
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.features.auth.models import PasswordResetToken
+from tests.support.api import login
 from tests.support.environment import ORIGIN
 from tests.support.factories import PASSWORD, login_as, make_user
 from tests.support.fakes import FixedClock, RecordingMailer
@@ -17,11 +19,13 @@ INVALID = "このリセットURLは無効です。"
 NEW_PASSWORD = "new-password-456"
 
 
-def forgot(client: TestClient, email: str):  # noqa: ANN201
+def forgot(client: TestClient, email: str) -> httpx.Response:
     return client.post("/api/auth/forgot-password", json={"email": email})
 
 
-def reset(client: TestClient, token: str, email: str, password: str = NEW_PASSWORD):  # noqa: ANN201
+def reset(
+    client: TestClient, token: str, email: str, password: str = NEW_PASSWORD
+) -> httpx.Response:
     return client.post(
         "/api/auth/reset-password",
         json={
@@ -37,10 +41,6 @@ def token_from(mail_text: str) -> str:
     found = re.search(r"/reset-password/([\w\-]+)\?email=", mail_text)
     assert found, mail_text
     return found.group(1)
-
-
-def login(client: TestClient, email: str, password: str):  # noqa: ANN201
-    return client.post("/api/auth/login", json={"email": email, "password": password})
 
 
 def test_会員がいれば再設定メールを1通送る(
@@ -337,7 +337,7 @@ def test_メール確認済みの会員が再設定してもSNS連携は残る(
     assert user.google_id == "g-1"
 
 
-def update_password(client: TestClient, current: str, new: str = NEW_PASSWORD):  # noqa: ANN201
+def update_password(client: TestClient, current: str, new: str = NEW_PASSWORD) -> httpx.Response:
     return client.put(
         "/api/auth/password",
         json={"current_password": current, "password": new, "password_confirmation": new},

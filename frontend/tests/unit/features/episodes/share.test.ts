@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shareText, shareUrl } from "../../../src/features/episodes/share.ts";
+import { shareText, shareUrl } from "../../../../src/features/episodes/share.ts";
 
 describe("Xで共有", () => {
   it("文面は「タイトル - 本文 #エピソード #epimaker」", () => {

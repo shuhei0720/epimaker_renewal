@@ -4,8 +4,9 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests.support.environment import NOW, ORIGIN, TEST_URL  # isort: skip
+from tests.support.environment import ORIGIN, TEST_URL  # isort: skip
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
@@ -14,6 +15,7 @@ from app.lib.clock import get_now
 from app.lib.db import get_db
 from app.lib.mail import get_mailer
 from app.main import create_app
+from tests.support.clock import NOW
 from tests.support.database import recreate_schema, truncate_all
 from tests.support.fakes import FixedClock, RecordingMailer
 
@@ -56,7 +58,7 @@ def clock() -> FixedClock:
 
 
 @pytest.fixture
-def app(db: Session, mailer: RecordingMailer, clock: FixedClock):  # noqa: ANN201
+def app(db: Session, mailer: RecordingMailer, clock: FixedClock) -> FastAPI:
     application = create_app()
 
     def override_db() -> Iterator[Session]:
@@ -73,7 +75,7 @@ def app(db: Session, mailer: RecordingMailer, clock: FixedClock):  # noqa: ANN20
 
 
 @pytest.fixture
-def client(app) -> Iterator[TestClient]:  # noqa: ANN001
+def client(app: FastAPI) -> Iterator[TestClient]:
     """同一オリジンのブラウザ役。更新系に必要な Origin ヘッダーを常に付ける。"""
     with TestClient(app, headers={"Origin": ORIGIN}, raise_server_exceptions=False) as test_client:
         yield test_client

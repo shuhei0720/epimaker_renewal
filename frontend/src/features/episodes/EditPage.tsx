@@ -1,24 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router";
 import { Page } from "../../app/AppLayout.tsx";
 import { ErrorView, ForbiddenPage, NotFoundPage } from "../../app/ErrorPages.tsx";
 import { useFlash } from "../../lib/flash.tsx";
 import { Spinner } from "../../lib/ui/Spinner.tsx";
+import { useIdParam } from "../../lib/ui/useIdParam.ts";
 import { EPISODES_KEY, getEpisode, updateEpisode } from "./api.ts";
 import { EpisodeForm } from "./EpisodeForm.tsx";
 import { toFormValues } from "./fields.ts";
 
-export const episodeKey = (id: number) => [EPISODES_KEY, "detail", id] as const;
-
-// URL の番号。数字でなければ「見つかりません」にする
-export function useEpisodeId(): number | null {
-  const { id = "" } = useParams();
-  return /^[1-9]\d{0,15}$/.test(id) ? Number(id) : null;
-}
-
 // 編集画面（EP-08）。作成者本人だけが開ける
 export function EditPage() {
-  const id = useEpisodeId();
+  const id = useIdParam();
   const client = useQueryClient();
   const flash = useFlash();
   const query = useQuery({

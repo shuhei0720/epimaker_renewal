@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { composeBody } from "../../../src/features/episodes/kishotenketsu.ts";
+import { composeBody } from "../../../../src/features/episodes/kishotenketsu.ts";
 
 describe("起承転結の反映", () => {
   it("4項目を改行でつなぐ", () => {

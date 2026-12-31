@@ -4,7 +4,7 @@ paths:
   - "frontend/tests/**"
   - "e2e/**"
   - "backend/pyproject.toml"
-  - "frontend/vitest.config.*"
+  - "frontend/vite.config.*"
   - "e2e/playwright.config.*"
 ---
 

@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 from app.features.comments.models import Comment
 from app.features.episodes.models import Episode
 from app.features.users.models import User, UserAvatar
-from app.lib.config import get_settings
+from tests.support.api import login
 from tests.support.environment import ORIGIN
-from tests.support.factories import PASSWORD, login_as, make_comment, make_episode, make_user
+from tests.support.factories import login_as, make_comment, make_episode, make_user
 from tests.support.fakes import RecordingMailer
+from tests.support.settings import with_settings
 
 
 def role_id(client: TestClient, user_id: int, name: str) -> int:
@@ -204,19 +205,10 @@ def test_会員を削除してもエピソードとコメントは残り作成�
     assert comments[0]["author"] is None
 
 
-def login(client: TestClient, email: str):  # noqa: ANN201
-    return client.post("/api/auth/login", json={"email": email, "password": PASSWORD})
-
-
-def with_initial_admin(app: FastAPI, email: str) -> None:
-    settings = get_settings().model_copy(update={"initial_admin_email": email})
-    app.dependency_overrides[get_settings] = lambda: settings
-
-
 def test_設定されたアドレスの確認済み会員は管理者がいなければログインで管理者になる(
     app: FastAPI, client: TestClient, db: Session
 ) -> None:
-    with_initial_admin(app, "Owner@Example.com")
+    with_settings(app, initial_admin_email="Owner@Example.com")
     make_user(db, email="owner@example.com")
 
     assert login(client, "owner@example.com").json()["user"]["is_admin"] is True
@@ -225,7 +217,7 @@ def test_設定されたアドレスの確認済み会員は管理者がいな�
 def test_メール未確認なら最初の管理者にならない(
     app: FastAPI, client: TestClient, db: Session
 ) -> None:
-    with_initial_admin(app, "owner@example.com")
+    with_settings(app, initial_admin_email="owner@example.com")
     make_user(db, email="owner@example.com", verified=False)
 
     assert login(client, "owner@example.com").json()["user"]["is_admin"] is False
@@ -234,7 +226,7 @@ def test_メール未確認なら最初の管理者にならない(
 def test_管理者がすでにいれば最初の管理者の設定は効かない(
     app: FastAPI, client: TestClient, db: Session
 ) -> None:
-    with_initial_admin(app, "owner@example.com")
+    with_settings(app, initial_admin_email="owner@example.com")
     make_user(db, admin=True)
     make_user(db, email="owner@example.com")
 
@@ -251,7 +243,7 @@ def test_設定が空なら誰も最初の管理者にならない(client: TestC
 def test_メール確認の完了時にも最初の管理者になる(
     app: FastAPI, client: TestClient, db: Session, mailer: RecordingMailer
 ) -> None:
-    with_initial_admin(app, "owner@example.com")
+    with_settings(app, initial_admin_email="owner@example.com")
     user = make_user(db, email="owner@example.com", verified=False)
     login_as(client, user)
     client.post("/api/auth/verification-notification")

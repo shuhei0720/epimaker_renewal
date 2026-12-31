@@ -1,7 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
-import { api, ApiError } from "../lib/apiClient.ts";
-import { describeError } from "../lib/describeError.ts";
-import { useFlash } from "../lib/flash.tsx";
+import { ApiError } from "../../lib/apiClient.ts";
+import { describeError } from "../../lib/describeError.ts";
+import { useFlash } from "../../lib/flash.tsx";
+import { logout as sendLogout } from "./api.ts";
 
 // ログアウトしてトップへ移す（AUTH-05）。
 // ページごと読み直すので、前の会員のデータが画面のメモリに残らない
@@ -9,7 +10,7 @@ export function useLogout(): { logout: () => void; isPending: boolean } {
   const flash = useFlash();
   const leave = () => window.location.assign("/");
   const mutation = useMutation({
-    mutationFn: () => api.post("/api/auth/logout"),
+    mutationFn: sendLogout,
     onSuccess: leave,
     onError: (error) => {
       // すでにログインが切れていたなら、ログアウトできているのと同じ

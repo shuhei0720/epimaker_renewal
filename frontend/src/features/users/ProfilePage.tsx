@@ -3,13 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { Page } from "../../app/AppLayout.tsx";
 import type { Account } from "../../lib/types.ts";
 import { FormError } from "../../lib/ui/FormError.tsx";
-import { FormField } from "../../lib/ui/FormField.tsx";
+import { TextField } from "../../lib/ui/TextField.tsx";
 import { SESSION_KEY, useAuth } from "../../lib/useAuth.ts";
 import { useSubmit } from "../../lib/useSubmit.ts";
 import { resendVerification, updatePassword } from "../auth/api.ts";
-import { accountProblems, AccountFields } from "./AccountFields.tsx";
-import type { AccountValues } from "./AccountFields.tsx";
+import { EPISODES_KEY } from "../episodes/api.ts";
+import { AccountFields } from "./AccountFields.tsx";
 import { updateProfile, USERS_KEY } from "./api.ts";
+import { SectionHeader } from "./SectionHeader.tsx";
+import { useAccountDraft } from "./useAccountDraft.ts";
 
 // 「保存されました」を約2秒だけ出す（PF-05）
 function useSavedNotice(): [boolean, () => void] {
@@ -30,15 +32,6 @@ function Saved({ visible }: { visible: boolean }) {
       保存されました
     </p>
   ) : null;
-}
-
-function SectionHeader({ title, description }: { title: string; description: string }) {
-  return (
-    <header className="mb-5">
-      <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-      <p className="mt-1 text-sm text-slate-600">{description}</p>
-    </header>
-  );
 }
 
 function UnverifiedNotice() {
@@ -82,17 +75,9 @@ function UnverifiedNotice() {
 function AccountSection({ user }: { user: Account }) {
   const client = useQueryClient();
   const [saved, showSaved] = useSavedNotice();
-  const [values, setValues] = useState<AccountValues>({
-    name: user.name,
-    email: user.email ?? "",
-    bio: user.bio ?? "",
-    avatar: null,
-  });
+  const draft = useAccountDraft(user);
+  const { values } = draft;
   const [currentPassword, setCurrentPassword] = useState("");
-  const [fileKey, setFileKey] = useState(0);
-  // 送信を試みたあとは、入力を直すたびに確かめ直す（直した時点でエラーが消える）
-  const [checked, setChecked] = useState(false);
-  const problems = checked ? accountProblems(values, user) : {};
   const emailChanged = user.can_change_email && values.email.trim() !== (user.email ?? "");
 
   const form = useSubmit(updateProfile, {
@@ -101,11 +86,9 @@ function AccountSection({ user }: { user: Account }) {
       // ログイン状態は保ったまま、表示している会員情報だけ入れ替える
       client.setQueryData(SESSION_KEY, { user: updated });
       void client.invalidateQueries({ queryKey: [USERS_KEY] });
-      void client.invalidateQueries({ queryKey: ["episodes"] });
-      setValues({ name: updated.name, email: updated.email ?? "", bio: updated.bio ?? "", avatar: null });
+      void client.invalidateQueries({ queryKey: [EPISODES_KEY] });
+      draft.reset(updated);
       setCurrentPassword("");
-      setChecked(false);
-      setFileKey((key) => key + 1);
       showSaved();
     },
   });
@@ -118,8 +101,7 @@ function AccountSection({ user }: { user: Account }) {
         className="max-w-xl space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
-          setChecked(true);
-          if (Object.keys(accountProblems(values, user)).length > 0) {
+          if (!draft.check()) {
             form.reset();
             return;
           }
@@ -133,28 +115,23 @@ function AccountSection({ user }: { user: Account }) {
       >
         <FormError message={form.formError} />
         <AccountFields
-          key={fileKey}
+          key={draft.fileKey}
           values={values}
-          onChange={setValues}
-          errors={{ ...form.fieldErrors, ...problems }}
+          onChange={draft.setValues}
+          errors={{ ...form.fieldErrors, ...draft.problems }}
           avatarUrl={user.avatar_url}
           canChangeEmail={user.can_change_email}
         />
         {emailChanged ? (
-          <FormField
+          <TextField
+            id="email_current_password"
             label="現在のパスワード（メールアドレスの変更に必要です）"
-            htmlFor="email_current_password"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={setCurrentPassword}
             errors={form.fieldErrors.current_password}
-          >
-            <input
-              id="email_current_password"
-              type="password"
-              autoComplete="current-password"
-              className="field"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-            />
-          </FormField>
+          />
         ) : null}
         {user.email && !user.email_verified ? <UnverifiedNotice /> : null}
         <div className="flex items-center gap-4">
@@ -180,16 +157,15 @@ function PasswordSection() {
     },
   });
   const field = (name: keyof typeof empty, label: string, autoComplete: string) => (
-    <FormField label={label} htmlFor={name} errors={form.fieldErrors[name]}>
-      <input
-        id={name}
-        type="password"
-        autoComplete={autoComplete}
-        className="field"
-        value={values[name]}
-        onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))}
-      />
-    </FormField>
+    <TextField
+      id={name}
+      label={label}
+      type="password"
+      autoComplete={autoComplete}
+      value={values[name]}
+      onChange={(value) => setValues((current) => ({ ...current, [name]: value }))}
+      errors={form.fieldErrors[name]}
+    />
   );
 
   return (

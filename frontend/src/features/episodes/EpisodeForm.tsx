@@ -20,7 +20,7 @@ type Props = {
   mode: "create" | "edit";
   initial: EpisodeFormValues;
   send: (values: EpisodeFormValues, isPublic: boolean) => Promise<EpisodeDetail>;
-  onSaved: (saved: EpisodeDetail) => void;
+  onSaved: () => void;
 };
 
 const BODY_MAX = 1000;
@@ -55,12 +55,12 @@ export function EpisodeForm({ mode, initial, send, onSaved }: Props) {
     (input: { values: EpisodeFormValues; isPublic: boolean }) => send(input.values, input.isPublic),
     {
       fields: FORM_FIELD_NAMES,
-      onSuccess: (saved) => {
+      onSuccess: () => {
         if (creating) {
           setValues(EMPTY_VALUES);
           setIsPublic(true);
         }
-        onSaved(saved);
+        onSaved();
       },
     },
   );

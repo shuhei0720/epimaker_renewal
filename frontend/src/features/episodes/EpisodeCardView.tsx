@@ -11,7 +11,8 @@ import type { EpisodeCard } from "./types.ts";
 
 export const DELETED_USER = "削除されたユーザー";
 
-function PrivateChip() {
+// 非公開の投稿に付ける印（一覧と詳細で共通）
+export function PrivateChip() {
   return (
     <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">
       非公開

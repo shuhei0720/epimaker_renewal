@@ -68,7 +68,8 @@ class ClaudeEpisodeGenerator:
             raise GenerationFailed("empty")
         return text
 
-    def _request(self, prompt: str):  # noqa: ANN202 - SDK の応答型（通常版とベータ版で異なる）
+    # 戻り値の型は書かない（SDK の応答型が通常版とベータ版で異なる）
+    def _request(self, prompt: str):
         common = {
             "model": self._model,
             "max_tokens": MAX_TOKENS,
