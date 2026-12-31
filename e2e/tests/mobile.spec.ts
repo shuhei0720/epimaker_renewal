@@ -62,3 +62,26 @@ test("スマートフォン幅のページ送りは、矢印と番号だけを�
   await pager.getByRole("link", { name: "次のページ" }).click();
   await expect(page).toHaveURL(/\/ranking\?page=2$/);
 });
+
+// 320px は古い小型の端末、360px はよくある狭い幅、400px は文字の大きさを元に戻す境目
+for (const width of [320, 360, 400]) {
+  test(`幅 ${width}px でも、ユーザーページのタブが1行に収まる（NFR-05）`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto(`/user/${user("dave").id}`);
+    await expect(page.getByRole("tab")).toHaveCount(3);
+    for (const name of ["全ての投稿", "いいねした投稿", "コメントした投稿"]) {
+      const box = await page.getByRole("tab", { name, exact: true }).boundingBox();
+      // 1行なら 34〜38px。2行に折り返すと 50px を超える
+      expect(box?.height ?? 0).toBeGreaterThan(0);
+      expect(box?.height ?? 0).toBeLessThan(42);
+    }
+    // タブの列そのものが、縦にも横にも送れる状態（中身がはみ出した状態）になっていない
+    const hidden = await page.getByRole("tablist", { name: "投稿の種類" }).evaluate((list) => ({
+      across: list.scrollWidth - list.clientWidth,
+      down: list.scrollHeight - list.clientHeight,
+    }));
+    expect(hidden).toEqual({ across: 0, down: 0 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+}

@@ -89,23 +89,31 @@ export function UserPage() {
         </div>
       </section>
 
-      <div role="tablist" aria-label="投稿の種類" className="mt-6 flex gap-1 border-b border-slate-200">
-        {TABS.map((item) => (
-          <Link
-            key={item.id}
-            role="tab"
-            aria-selected={item.id === tab}
-            to={item.id === "posts" ? "?" : `?tab=${item.id}`}
-            preventScrollReset
-            className={`-mb-px border-b-2 px-3 py-2 text-sm font-semibold ${
-              item.id === tab
-                ? "border-brand-600 text-brand-700"
-                : "border-transparent text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            {item.label}
-          </Link>
-        ))}
+      {/*
+        狭い画面でも、タブの文字を途中で折り返さない。画面の幅に合わせて文字と余白を段階的に詰め、320px まで1行に収める
+        （端末ごとに文字の幅が少し違っても収まるよう、どの幅でも 15px 以上の余裕を残す）。
+        それより狭い画面や文字を大きくしている端末では、タブの列だけを横に送る。
+        下の罫線は外側の要素に引く（送れる要素の外へタブがはみ出すと、不要なスクロールが出て下線と枠が欠けるため）。
+      */}
+      <div className="mt-6 border-b border-slate-200">
+        <div role="tablist" aria-label="投稿の種類" className="-mb-px flex gap-0.5 overflow-x-auto min-[360px]:gap-1">
+          {TABS.map((item) => (
+            <Link
+              key={item.id}
+              role="tab"
+              aria-selected={item.id === tab}
+              to={item.id === "posts" ? "?" : `?tab=${item.id}`}
+              preventScrollReset
+              className={`border-b-2 px-1 py-2 text-xs font-semibold whitespace-nowrap focus-visible:-outline-offset-2 min-[360px]:px-2 min-[400px]:text-sm sm:px-3 ${
+                item.id === tab
+                  ? "border-brand-600 text-brand-700"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+              }`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
       </div>
       <div role="tabpanel" className="mt-4">
         <TabPanel key={tab} userId={user.id} tab={tab} />
