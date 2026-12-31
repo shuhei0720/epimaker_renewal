@@ -14,6 +14,7 @@ from app.features.oauth.dependencies import get_oauth_http
 from app.features.oauth.next_path import HOME_PATH, safe_next_path
 from app.features.oauth.providers import PROVIDERS
 from app.features.oauth.providers.base import Provider
+from app.features.oauth.schemas import ProvidersOut
 from app.features.oauth.state_cookie import (
     COOKIE_NAME,
     clear_state_cookie,
@@ -60,6 +61,15 @@ def _saved_next_path(
     if saved is None or saved.provider != provider.name:
         return HOME_PATH
     return saved.next_path
+
+
+@router.get("/providers", response_model=ProvidersOut)
+def list_providers(settings: Settings = Depends(get_settings)) -> ProvidersOut:
+    """設定済みのSNS。画面は、ここにあるSNSのボタンだけを出す（設定の無いSNSは押しても必ず失敗するため）。
+
+    返すのは名前だけ。クライアントIDなどの設定値は返さない。
+    """
+    return ProvidersOut(providers=service.configured_provider_names(PROVIDERS, settings))
 
 
 @router.get("/{provider}/redirect", include_in_schema=False)

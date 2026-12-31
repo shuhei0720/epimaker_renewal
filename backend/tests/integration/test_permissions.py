@@ -20,6 +20,7 @@ MATRIX: list[tuple[str, str, str]] = [
     ("POST", "/api/auth/login", "G"),
     ("POST", "/api/auth/logout", "U"),
     ("GET", "/api/auth/me", "G"),
+    ("GET", "/api/auth/providers", "G"),
     ("POST", "/api/auth/verify-email", "U"),
     ("POST", "/api/auth/verification-notification", "U"),
     ("POST", "/api/auth/forgot-password", "G"),

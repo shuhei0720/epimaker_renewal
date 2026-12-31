@@ -37,7 +37,6 @@ export function RegisterPage() {
   return (
     <GuestCard>
       <SocialButtons action="登録" next={next} />
-      <hr className="my-6 border-slate-200" />
       <form
         noValidate
         className="space-y-4"

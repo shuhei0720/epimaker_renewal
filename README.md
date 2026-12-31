@@ -95,6 +95,7 @@ cd e2e && npm install && npm test
 | Vercel | プロジェクト `epimaker-renewal`（Hobby）。`main` へのプッシュで自動的にデプロイされる |
 | 関数のリージョン | `sin1`（シンガポール。データベースと同じ地域） |
 | データベース | Neon（PostgreSQL 16、シンガポール） |
+| SNSログイン | Google を使う。LINE は ID とシークレットを登録すればボタンが出る。X は使わない（X の API が前払いの有料制のため、登録しない） |
 
 同じ構成をもう一度作るときの手順は、次のとおりです。
 
@@ -145,6 +146,8 @@ Vercel の Project Settings → Environment Variables に登録します。変�
 - Google：`{APP_URL}/api/auth/google/callback`
 - LINE：`{APP_URL}/api/auth/line/callback`
 - X：`{APP_URL}/api/auth/x/callback`
+
+ログイン画面と登録画面には、ID とシークレットの両方を登録したサービスのボタンだけが出ます。登録していないサービスのボタンは出ません。
 
 ### 5. デプロイして確かめる
 

@@ -648,3 +648,54 @@ def test_想定外の失敗で戻るときも_行き先を持ち帰る(
 
     assert response.headers["location"] == f"{ORIGIN}/login?error=google&next=%2Fepisode%2F12"
     assert me(client) is None
+
+
+ALL_UNSET = {
+    "google_client_id": "",
+    "google_client_secret": "",
+    "line_client_id": "",
+    "line_client_secret": "",
+    "x_client_id": "",
+    "x_client_secret": "",
+}
+
+
+def test_設定済みのSNSだけを_決まった順で返す(app: FastAPI, client: TestClient) -> None:
+    """画面は、この一覧にあるSNSのボタンだけを出す（設定の無いSNSは押しても必ず失敗するため）。"""
+    assert client.get("/api/auth/providers").json() == {"providers": ["google", "line", "x"]}
+
+    with_settings(app, line_client_id="")
+    assert client.get("/api/auth/providers").json() == {"providers": ["google", "x"]}
+
+    # ID とシークレットの両方がそろって初めて「設定済み」
+    with_settings(app, google_client_secret="", x_client_id="")
+    assert client.get("/api/auth/providers").json() == {"providers": ["line"]}
+
+
+def test_SNSがどれも設定されていなければ_空の一覧を返す(app: FastAPI, client: TestClient) -> None:
+    with_settings(app, **ALL_UNSET)
+
+    response = client.get("/api/auth/providers")
+
+    assert response.status_code == 200
+    assert response.json() == {"providers": []}
+
+
+def test_SNSの一覧に_クライアントIDやシークレットを含めない(client: TestClient) -> None:
+    response = client.get("/api/auth/providers")
+
+    assert response.status_code == 200
+    for name in ("google", "line", "x"):
+        assert f"{name}-client" not in response.text
+        assert f"{name}-secret" not in response.text
+
+
+def test_一覧に無いSNSは_押されても認可画面へ移さない(app: FastAPI, client: TestClient) -> None:
+    """一覧（ボタンを出すかどうか）と、実際に始められるかどうかが食い違わないこと。"""
+    with_settings(app, x_client_id="", x_client_secret="")
+    listed = client.get("/api/auth/providers").json()["providers"]
+
+    for provider in ("google", "line", "x"):
+        response = client.get(f"/api/auth/{provider}/redirect", follow_redirects=False)
+        starts = response.headers["location"].startswith(AUTHORIZE_URLS[provider])
+        assert starts == (provider in listed)

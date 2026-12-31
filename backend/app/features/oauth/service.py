@@ -2,6 +2,7 @@
 
 import hmac
 import secrets
+from collections.abc import Mapping
 from datetime import datetime
 
 import httpx
@@ -25,6 +26,11 @@ class OAuthFailed(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
+
+
+def configured_provider_names(providers: Mapping[str, Provider], settings: Settings) -> list[str]:
+    """設定済みのSNSの名前。`begin` が認可画面へ送り出すかどうかと、同じ判定を使う。"""
+    return [name for name, provider in providers.items() if provider.is_configured(settings)]
 
 
 def callback_url(settings: Settings, provider: Provider) -> str:

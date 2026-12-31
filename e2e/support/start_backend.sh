@@ -22,6 +22,14 @@ export CONTACT_TO_EMAIL=owner@example.com
 export ANTHROPIC_API_KEY=e2e-dummy-claude-key-do-not-ship
 export ANTHROPIC_BASE_URL="http://127.0.0.1:${CLAUDE_STUB_PORT:-8027}"
 export INITIAL_ADMIN_EMAIL=""
+# SNSログイン：Google と LINE を設定済み、X を未設定にする（設定済みのSNSだけボタンが出ることを確かめるため）。
+# 値は本物ではない。各社へは接続しない（認可画面へ移動するテストは書かない。失敗の経路は未設定の X で確かめる）
+export GOOGLE_CLIENT_ID=e2e-google-client
+export GOOGLE_CLIENT_SECRET=e2e-google-secret
+export LINE_CLIENT_ID=e2e-line-client
+export LINE_CLIENT_SECRET=e2e-line-secret
+export X_CLIENT_ID=""
+export X_CLIENT_SECRET=""
 
 (cd "$ROOT/frontend" && npm run build >/dev/null)
 cd "$ROOT/backend"

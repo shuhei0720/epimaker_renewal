@@ -2,9 +2,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Query, QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { api } from "./apiClient.ts";
+import { isMemberData } from "./memberData.ts";
 import type { Account, Session } from "./types.ts";
 
 export const SESSION_KEY = ["session"] as const;
+
+// 会員が替わったときに捨てる取得結果（ログイン状態そのものと、サイトのデータは残す）
+const memberData = { predicate: (query: Query) => isMemberData(query, SESSION_KEY) };
 
 // ログイン中の会員。ログイン状態はサーバーの Cookie が持ち、画面はここから読む
 export function useAuth(): { user: Account | null; isLoading: boolean; error: unknown } {
@@ -35,10 +39,9 @@ export function useForgetPreviousMember(): void {
     const before = previous.current;
     previous.current = current;
     if (before === null || before === current) return;
-    const others = { predicate: (query: Query) => query.queryKey[0] !== SESSION_KEY[0] };
     // 別の会員になったなら、表示中のデータを取り直す。ログアウトなら捨てるだけ（ガードが画面を移す）
-    if (current === null) client.removeQueries(others);
-    else void client.resetQueries(others);
+    if (current === null) client.removeQueries(memberData);
+    else void client.resetQueries(memberData);
   }, [client, current, isLoading]);
 }
 
@@ -58,6 +61,6 @@ export function useSetSession(): (user: Account | null) => void {
   return (user) => {
     client.setQueryData<Session>(SESSION_KEY, { user });
     // 会員が変わると見えるデータも変わるので、ほかの取得結果は捨てる
-    client.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_KEY[0] });
+    client.removeQueries(memberData);
   };
 }
