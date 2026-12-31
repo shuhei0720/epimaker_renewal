@@ -95,7 +95,7 @@ cd e2e && npm install && npm test
 | Vercel | プロジェクト `epimaker-renewal`（Hobby）。`main` へのプッシュで自動的にデプロイされる |
 | 関数のリージョン | `sin1`（シンガポール。データベースと同じ地域） |
 | データベース | Neon（PostgreSQL 16、シンガポール） |
-| SNSログイン | Google を使う。LINE は ID とシークレットを登録すればボタンが出る。X は使わない（X の API が前払いの有料制のため、登録しない） |
+| SNSログイン | Google と LINE を使う。X は使わない（X の API が前払いの有料制のため、登録しない。登録していないSNSのボタンは出ない） |
 
 同じ構成をもう一度作るときの手順は、次のとおりです。
 
