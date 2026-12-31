@@ -1,0 +1,28 @@
+# 秘密値・ローカル設定
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# テスト成果物
+e2e/test-results/
+e2e/playwright-report/
+e2e/.auth/
+
+# Vercel
+.vercel/
+
+# OS・エディタ
+.DS_Store
+*.swp
