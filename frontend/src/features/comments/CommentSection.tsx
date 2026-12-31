@@ -56,7 +56,8 @@ export function CommentSection({ episodeId }: { episodeId: number }) {
   const flash = useFlash();
   const client = useQueryClient();
   const [body, setBody] = useState("");
-  const [added, setAdded] = useState<Comment[]>([]);
+  // この画面で投稿した分。取り直しが届くまでと、まだ読み込んでいないページにある間だけ表示に使う
+  const [added, setAdded] = useState<{ comment: Comment; at: number }[]>([]);
   const [removed, setRemoved] = useState<number[]>([]);
 
   const query = useInfiniteQuery({
@@ -78,7 +79,7 @@ export function CommentSection({ episodeId }: { episodeId: number }) {
   const post = useSubmit((text: string) => postComment(episodeId, text), {
     fields: ["body"],
     onSuccess: (comment) => {
-      setAdded((current) => [...current, comment]);
+      setAdded((current) => [...current, { comment, at: Date.now() }]);
       setBody("");
       markListsStale();
     },
@@ -101,9 +102,13 @@ export function CommentSection({ episodeId }: { episodeId: number }) {
   // 読み込み済みのページと、この画面で投稿した分を、重複なく古い順に並べる
   const loaded = query.data.pages.flatMap((page) => page.items);
   const loadedIds = new Set(loaded.map((comment) => comment.id));
-  const comments = [...loaded, ...added.filter((comment) => !loadedIds.has(comment.id))].filter(
-    (comment) => !removed.includes(comment.id),
-  );
+  // すべて読み込み済みで、投稿より後に取り直してあれば、サーバーの一覧が正しい
+  // （別のタブや端末で消したコメントを、画面で足した分として出し続けない）
+  const stillNeeded = added
+    .filter(({ comment }) => !loadedIds.has(comment.id))
+    .filter(({ at }) => query.hasNextPage || at >= query.dataUpdatedAt)
+    .map(({ comment }) => comment);
+  const comments = [...loaded, ...stillNeeded].filter((comment) => !removed.includes(comment.id));
 
   return (
     <section aria-label="コメント" className="mt-6">
@@ -125,7 +130,8 @@ export function CommentSection({ episodeId }: { episodeId: number }) {
           <button
             type="button"
             className="btn-secondary"
-            disabled={query.isFetchingNextPage}
+            // 取り直しの途中で続きを読むと、ページの境目のコメントが抜けるので待たせる
+            disabled={query.isFetching}
             onClick={() => void query.fetchNextPage()}
           >
             さらに表示

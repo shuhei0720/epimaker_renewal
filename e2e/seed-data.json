@@ -115,6 +115,26 @@
       "key": "liker5",
       "name": "いいね5",
       "email": "liker5@example.com"
+    },
+    {
+      "key": "switch_a",
+      "name": "切替前の人",
+      "email": "switch-a@example.com"
+    },
+    {
+      "key": "switch_b",
+      "name": "切替後の人",
+      "email": "switch-b@example.com"
+    },
+    {
+      "key": "mailer2",
+      "name": "メール確認二郎",
+      "email": "mailer2@example.com"
+    },
+    {
+      "key": "commenter",
+      "name": "コメント係",
+      "email": "commenter@example.com"
     }
   ],
   "episodes": [
@@ -357,6 +377,33 @@
       "title": "ボブの編集用エピソード",
       "body": "ボブが書いた本文です。",
       "days_ago": 4
+    },
+    {
+      "key": "switch_a_private",
+      "user": "switch_a",
+      "title": "切替前の人の非公開エピソード",
+      "body": "切替前の人だけが見られる本文です。",
+      "is_public": false,
+      "days_ago": 40
+    },
+    {
+      "key": "many_comments",
+      "user": "commenter",
+      "title": "コメントが多いエピソード",
+      "body": "コメントが101件付いています。",
+      "days_ago": 41,
+      "comments_bulk": {
+        "user": "commenter",
+        "count": 101,
+        "body": "まとめて入れたコメント"
+      }
+    },
+    {
+      "key": "comment_playground",
+      "user": "commenter",
+      "title": "コメントの練習場",
+      "body": "コメントの追加と削除を試すためのエピソードです。",
+      "days_ago": 42
     }
   ]
 }

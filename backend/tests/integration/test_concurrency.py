@@ -11,18 +11,22 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app.features.auth import service as auth_service
-from app.features.auth.schemas import RegisterInput
+from app.features.auth.schemas import RegisterInput, UpdatePasswordInput
 from app.features.comments import service as comments_service
 from app.features.comments.schemas import CommentInput
 from app.features.episodes import repository as episodes_repository
 from app.features.episodes import service as episodes_service
 from app.features.episodes.models import Episode, EpisodeLike
+from app.features.oauth import service as oauth_service
+from app.features.oauth.matching import Profile
+from app.features.oauth.providers import PROVIDERS
 from app.features.users import service as users_service
 from app.features.users.models import User
 from app.features.users.schemas import AdminUserInput, ProfileInput
 from app.lib.actor import Actor
 from app.lib.config import get_settings
 from app.lib.errors import AppError
+from app.lib.passwords import hash_password, verify_password
 from app.lib.signed_tokens import issue_token
 from tests.support.environment import NOW
 from tests.support.factories import PASSWORD, make_episode, make_user
@@ -240,6 +244,76 @@ def test_パスワード変更とログアウトが重なっても_セッショ�
 
     with Session(committed_engine) as check:
         assert check.scalars(select(User.session_version)).one() == 3
+
+
+def test_パスワード更新の途中で再設定が済んだら_古いパスワードでの更新は通らない(
+    committed_engine: Engine,
+) -> None:
+    """再設定で締め出したはずの古いパスワードで、新しいパスワードを上書きできないこと。"""
+    with Session(committed_engine) as setup:
+        member_id = make_user(setup).id
+
+    with app_session(committed_engine) as updating, app_session(committed_engine) as resetting:
+        # 更新の処理が会員を読み込んだあと、確定する前に、本人が再設定を終える
+        stale = updating.get(User, member_id)
+        assert stale is not None
+        fresh = resetting.get(User, member_id)
+        assert fresh is not None
+        users_service.set_password(fresh, hash_password("reset-by-owner-1", rounds=4))
+        resetting.commit()
+
+        with pytest.raises(AppError) as raised:
+            auth_service.update_password(
+                updating,
+                stale,
+                UpdatePasswordInput(
+                    current_password=PASSWORD,
+                    password="attacker-choice-1",
+                    password_confirmation="attacker-choice-1",
+                ),
+                settings=get_settings(),
+                now=NOW,
+            )
+
+    assert raised.value.status_code == 422
+    assert "current_password" in raised.value.errors
+    with Session(committed_engine) as check:
+        saved = check.get(User, member_id)
+        assert saved is not None
+        assert verify_password("reset-by-owner-1", saved.password_hash)
+        assert not verify_password("attacker-choice-1", saved.password_hash)
+
+
+def test_SNSログインの途中でメール確認が済んだら_アドレスを外さず確認済みの会員に紐づける(
+    committed_engine: Engine,
+) -> None:
+    """確認を終えた会員がメールアドレスを失い、同じアドレスの別会員ができてしまわないこと。"""
+    with Session(committed_engine) as setup:
+        member = make_user(setup, email="mine@example.com", verified=False)
+        member_id, token = member.id, _verification_token(member)
+
+    profile = Profile(subject="g-123", name="本人", email="mine@example.com", email_verified=True)
+    with app_session(committed_engine) as signing_in, app_session(committed_engine) as verifying:
+        # SNSログインの処理が「未確認の会員」を読み込んだあとで、確認リンクの処理が確定する
+        stale = signing_in.get(User, member_id)
+        assert stale is not None and stale.email_verified_at is None
+        owner = verifying.get(User, member_id)
+        assert owner is not None
+        auth_service.verify_email(verifying, owner, token, settings=get_settings(), now=NOW)
+
+        user = oauth_service.sign_in(
+            signing_in, PROVIDERS["google"], profile, settings=get_settings(), now=NOW
+        )
+        signed_in_id = user.id
+
+    assert signed_in_id == member_id
+    with Session(committed_engine) as check:
+        members = check.scalars(select(User)).all()
+        assert len(members) == 1
+        saved = members[0]
+        assert saved.email == "mine@example.com"
+        assert saved.email_verified_at is not None
+        assert saved.google_id == "g-123"
 
 
 def test_コメントの直前にエピソードが消されたら404(committed_engine: Engine) -> None:

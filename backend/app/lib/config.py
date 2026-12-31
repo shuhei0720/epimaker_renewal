@@ -11,6 +11,7 @@ DEVELOPMENT_SECRET_KEY = "development-only-secret-key-do-not-use-in-production" 
 PUBLIC_SECRET_KEYS = (EXAMPLE_SECRET_KEY, DEVELOPMENT_SECRET_KEY)
 # 本番扱いにしない環境。ここに無い値（未設定・書き間違いを含む）は、すべて本番として扱う
 NON_PRODUCTION_ENVIRONMENTS = ("development", "test")
+LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1")
 
 
 class Settings(BaseSettings):
@@ -82,11 +83,15 @@ class Settings(BaseSettings):
 def config_problems(settings: Settings) -> list[str]:
     """本番で動かしてはいけない設定の不備を、変数名だけで返す（値は返さない）。"""
     if not settings.is_production:
+        # 開発用の設定のまま、手元以外から届く場所に置かれた場合（.env.example を写しただけの
+        # サーバーなど）。誰でも知っている鍵で署名すると、任意の会員になりすませてしまう
+        if not _is_local_url(settings.app_url) and _is_weak_key(settings.signing_key):
+            return ["SECRET_KEY"]
         return []
     problems: list[str] = []
     if not settings.database_url:
         problems.append("DATABASE_URL")
-    if len(settings.secret_key) < 32 or settings.secret_key in PUBLIC_SECRET_KEYS:
+    if _is_weak_key(settings.secret_key):
         problems.append("SECRET_KEY")
     if not _is_safe_app_url(settings.app_url):
         problems.append("APP_URL")
@@ -105,6 +110,15 @@ def config_warnings(settings: Settings) -> list[str]:
     if not settings.anthropic_api_key:
         warnings.append("ANTHROPIC_API_KEY")
     return warnings
+
+
+def _is_weak_key(key: str) -> bool:
+    return len(key) < 32 or key in PUBLIC_SECRET_KEYS
+
+
+def _is_local_url(app_url: str) -> bool:
+    """自分のPCの中だけで使うURLかどうか（ホスト名の完全一致で判定する）。"""
+    return urlsplit(app_url).hostname in LOCAL_HOSTS
 
 
 def _is_safe_app_url(app_url: str) -> bool:

@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { ApiError, GENERIC_ERROR_MESSAGE } from "../lib/apiClient.ts";
 import { Spinner } from "../lib/ui/Spinner.tsx";
-import { SESSION_KEY } from "../lib/useAuth.ts";
+import type { Account } from "../lib/types.ts";
+import { refetchSession } from "../lib/useAuth.ts";
 
 function Notice({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -38,30 +39,45 @@ export function ServerErrorNotice({ requestId }: { requestId?: string | null }) 
   );
 }
 
-// ログインが切れていたら、ログイン状態を取り直す（ガードがログイン画面へ移す）
-function SessionExpired() {
-  const client = useQueryClient();
-  useEffect(() => {
-    void client.invalidateQueries({ queryKey: SESSION_KEY });
-  }, [client]);
-  return null;
-}
+type Recheck = { state: "checking" } | { state: "failed"; error: unknown } | { state: "done"; user: Account | null };
 
-// 「メール未確認」で断られたら、ログイン状態を取り直してから確認待ち画面へ移す。
-// 取り直さずに移すと、画面が覚えている古い状態（確認済み）のせいで元のページへ戻され、往復してしまう
-function Unverified({ next }: { next: string }) {
+// ページのAPIに「ログイン切れ」「メール未確認」と断られたら、ログイン状態を取り直して結果を返す
+function useSessionRecheck(): Recheck {
   const client = useQueryClient();
-  const [ready, setReady] = useState(false);
+  const [result, setResult] = useState<Recheck>({ state: "checking" });
   useEffect(() => {
     let active = true;
-    void client.refetchQueries({ queryKey: SESSION_KEY }).finally(() => {
-      if (active) setReady(true);
+    void refetchSession(client).then((outcome) => {
+      if (!active) return;
+      setResult(outcome.ok ? { state: "done", user: outcome.user } : { state: "failed", error: outcome.error });
     });
     return () => {
       active = false;
     };
   }, [client]);
-  if (!ready) return <Spinner />;
+  return result;
+}
+
+// 取り直しに失敗したときの表示。ここで ErrorView に戻すと、同じ取り直しを繰り返してしまう
+function RecheckFailed({ error }: { error: unknown }) {
+  return <ServerErrorNotice requestId={error instanceof ApiError ? error.requestId : null} />;
+}
+
+// ログインが切れていたら、ログイン状態を取り直す（未ログインになれば、ガードがログイン画面へ移す）
+function SessionExpired() {
+  const recheck = useSessionRecheck();
+  if (recheck.state === "checking") return <Spinner />;
+  if (recheck.state === "failed") return <RecheckFailed error={recheck.error} />;
+  // ログイン中のままなのにページだけ断られた（食い違い）なら、白い画面にせずエラーを出す
+  return recheck.user ? <ServerErrorNotice /> : null;
+}
+
+// 「メール未確認」で断られたら、ログイン状態を取り直してから確認待ち画面へ移す。
+// 取り直さずに移すと、画面が覚えている古い状態（確認済み）のせいで元のページへ戻され、往復してしまう
+function Unverified({ next }: { next: string }) {
+  const recheck = useSessionRecheck();
+  if (recheck.state === "checking") return <Spinner />;
+  if (recheck.state === "failed") return <RecheckFailed error={recheck.error} />;
   return <Navigate to={`/verify-email?next=${encodeURIComponent(next)}`} replace />;
 }
 

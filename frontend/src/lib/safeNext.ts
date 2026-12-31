@@ -16,3 +16,19 @@ export function safeNext(value: string | null | undefined): string {
   if (AUTH_PAGES.some((page) => path === page || path.startsWith(`${page}/`))) return HOME_PATH;
   return value;
 }
+
+// ログイン・登録に成功した直後（＝ログイン済みでゲスト専用の画面にいるとき）の行き先。
+// - 登録の直後は、必ず確認待ち画面へ移す（行き先が利用開始前でも開けるページのときも、
+//   確認メールを送ったことを伝えるため）。確認リンクや確認待ち画面は、行き先として引き継がない
+// - ログインの直後は、開こうとしていたページへ移す。利用開始前かどうかは、移った先のガードが見る
+//   （確認メールのリンクやアカウント編集のように、利用開始前でも開けるページがあるため）
+export function destinationAfterSignIn(input: {
+  activated: boolean;
+  from: string;
+  next: string | null;
+}): string {
+  const target = safeNext(input.next);
+  if (input.activated || input.from !== "/register") return target;
+  if (input.next === null || target.startsWith("/verify-email")) return "/verify-email";
+  return `/verify-email?next=${encodeURIComponent(target)}`;
+}

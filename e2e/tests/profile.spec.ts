@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { episode, expectImageLoaded, heading, login, seed, stateOf, unique, user, waitForMail } from "./support.ts";
+import { episode, expectImageLoaded, heading, linkIn, login, seed, stateOf, unique, user, waitForMail } from "./support.ts";
 
 // 1×1 ピクセルの PNG（プロフィール画像のアップロード用）
 const PNG = Buffer.from(
@@ -104,6 +104,31 @@ test.describe("アカウント編集（PF-05・PF-06）", () => {
     await page.getByLabel("プロフィール画像（1MBまで）").setInputFiles({ name: "note.png", mimeType: "image/png", buffer: Buffer.from("これは画像ではありません") });
     await page.getByRole("button", { name: "保存" }).first().click();
     await expect(page.getByText("プロフィール画像には画像ファイルを指定してください。")).toBeVisible();
+  });
+
+  test("別のタブで確認が済んでいたら、再送は「送信されました」と出さず、未確認の案内を消す", async ({ page, context }) => {
+    const member = user("mailer2");
+    const email = `${unique("verified-elsewhere")}@example.com`;
+    await login(page, member.email);
+    await expect(page).toHaveURL(/\/episode$/);
+    await page.goto("/profile");
+    await page.getByLabel("メールアドレス").fill(email);
+    await page.getByLabel("現在のパスワード（メールアドレスの変更に必要です）").fill(seed().password);
+    await page.getByRole("button", { name: "保存" }).first().click();
+    const resend = page.getByRole("button", { name: "ここをクリックすると確認用メールを再送します" });
+    await resend.click();
+    const mail = await waitForMail(email, "メールアドレスの確認");
+
+    // 画面を開き直して（送信済みの表示を消して）から、別のタブで確認を済ませる
+    await page.reload();
+    await expect(page.getByText("メールアドレスが未確認です")).toBeVisible();
+    const tab = await context.newPage();
+    await tab.goto(linkIn(mail));
+    await expect(tab).toHaveURL(/\/episode$/);
+
+    await resend.click();
+    await expect(page.getByText("メールアドレスが未確認です")).toHaveCount(0);
+    await expect(page.getByText("あなたのメールアドレスに確認用のリンクが送信されました")).toHaveCount(0);
   });
 
   test("1MBを超える画像・空のメールアドレスは、送信せずに欄の下でエラーにする", async ({ page }) => {

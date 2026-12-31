@@ -1,6 +1,7 @@
 """結合テストの環境変数。アプリを import する前に読み込むこと。"""
 
 import os
+import secrets
 from datetime import UTC, datetime
 
 from tests.support.database import test_database_url
@@ -17,7 +18,7 @@ os.environ.update(
         "VERCEL_ENV": "",
         "VERCEL": "",
         "APP_URL": "http://testserver",
-        "SECRET_KEY": "",  # 開発用の鍵が使われる
+        "SECRET_KEY": secrets.token_urlsafe(48),  # 実行のたびに作る（固定の鍵を置かない）
         "BCRYPT_ROUNDS": "4",
         "FRONTEND_DIST": "",
         "SMTP_HOST": "smtp.test.invalid",

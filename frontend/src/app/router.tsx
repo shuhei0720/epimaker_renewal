@@ -23,12 +23,14 @@ import { WelcomePage } from "../features/static/WelcomePage.tsx";
 import { ProfilePage } from "../features/users/ProfilePage.tsx";
 import { UserPage } from "../features/users/UserPage.tsx";
 import { FlashProvider } from "../lib/flash.tsx";
+import { useForgetPreviousMember } from "../lib/useAuth.ts";
 import { AppLayout } from "./AppLayout.tsx";
 import { NotFoundPage, ServerErrorNotice } from "./ErrorPages.tsx";
 import { GuestLayout } from "./GuestLayout.tsx";
 import { GuestOnly, RequireActivated, RequireAdmin, RequireUser } from "./guards.tsx";
 
 function Root() {
+  useForgetPreviousMember();
   return (
     <FlashProvider>
       <ScrollRestoration />

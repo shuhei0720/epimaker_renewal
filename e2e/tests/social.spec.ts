@@ -98,6 +98,61 @@ test.describe("最終ページより先（CM0-03）", () => {
 test.describe("コメント（CM-01・CM-02）", () => {
   test.use({ storageState: stateOf("bob") });
 
+  test("101件あるときは「さらに表示」で残りが出る。取り直している間は押せない", async ({ page }) => {
+    const target = episode("many_comments");
+    const text = unique("多いところへのコメント");
+    await page.goto(`/episode/show/${target.id}`);
+    const comments = page.getByRole("region", { name: "コメント" });
+    const more = comments.getByRole("button", { name: "さらに表示" });
+    await expect(comments.getByRole("listitem")).toHaveCount(100);
+    await expect(comments.getByText("まとめて入れたコメント101", { exact: true })).toHaveCount(0);
+    await expect(more).toBeEnabled();
+
+    // 投稿後の取り直し（1ページ目）を、こちらが放すまで止めておく
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(`**/api/episodes/${target.id}/comments?page=1`, async (route) => {
+      if (route.request().method() === "GET") await held;
+      await route.continue();
+    });
+    await comments.getByPlaceholder("コメントを入力してください").fill(text);
+    await comments.getByRole("button", { name: "コメントする" }).click();
+    await expect(comments.getByRole("listitem").filter({ hasText: text })).toBeVisible();
+    // 取り直しが終わる前に続きを読むと、ページの境目のコメントが抜けるので、押せなくしておく
+    await expect(more).toBeDisabled();
+    release();
+    await expect(more).toBeEnabled();
+
+    await more.click();
+    await expect(comments.getByText("まとめて入れたコメント101", { exact: true })).toBeVisible();
+    await expect(comments.getByRole("listitem").filter({ hasText: text })).toHaveCount(1);
+    await expect(more).toHaveCount(0);
+  });
+
+  test("別のタブで消したコメントは、取り直したあとに残らない", async ({ page, context }) => {
+    const first = unique("あとで消すコメント");
+    const second = unique("続けて書くコメント");
+    const url = `/episode/show/${episode("comment_playground").id}`;
+    await page.goto(url);
+    const comments = page.getByRole("region", { name: "コメント" });
+    await comments.getByPlaceholder("コメントを入力してください").fill(first);
+    await comments.getByRole("button", { name: "コメントする" }).click();
+    await expect(comments.getByRole("listitem").filter({ hasText: first })).toBeVisible();
+
+    const other = await context.newPage();
+    await other.goto(url);
+    const mine = other.getByRole("region", { name: "コメント" }).getByRole("listitem").filter({ hasText: first });
+    await mine.getByRole("button", { name: "削除する" }).click();
+    await expect(other.getByText("コメントが削除されました")).toBeVisible();
+
+    await comments.getByPlaceholder("コメントを入力してください").fill(second);
+    await comments.getByRole("button", { name: "コメントする" }).click();
+    await expect(comments.getByRole("listitem").filter({ hasText: second })).toBeVisible();
+    await expect(comments.getByRole("listitem").filter({ hasText: first })).toHaveCount(0);
+  });
+
   test("投稿したコメントは、ほかの画面から戻ってきても出ている", async ({ page }) => {
     const text = unique("戻っても残るコメント");
     await page.goto("/episode");

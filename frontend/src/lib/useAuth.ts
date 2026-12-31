@@ -1,4 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Query, QueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { api } from "./apiClient.ts";
 import type { Account, Session } from "./types.ts";
 
@@ -19,6 +21,35 @@ export function useAuth(): { user: Account | null; isLoading: boolean; error: un
     // 確かめられなかっただけで「未ログイン」と決めつけない（ガードがエラー画面を出す）
     error: query.data === undefined && query.isError ? query.error : null,
   };
+}
+
+// 別のタブでログアウト・別の会員でログインしたあと、このタブに戻ってきたときのための見張り。
+// 会員が替わったら、前の会員のために取ってあったデータを捨てる（画面のいちばん外側で1回だけ使う）
+export function useForgetPreviousMember(): void {
+  const client = useQueryClient();
+  const { user, isLoading } = useAuth();
+  const current = user ? user.id : null;
+  const previous = useRef<number | null>(null);
+  useEffect(() => {
+    if (isLoading) return;
+    const before = previous.current;
+    previous.current = current;
+    if (before === null || before === current) return;
+    const others = { predicate: (query: Query) => query.queryKey[0] !== SESSION_KEY[0] };
+    // 別の会員になったなら、表示中のデータを取り直す。ログアウトなら捨てるだけ（ガードが画面を移す）
+    if (current === null) client.removeQueries(others);
+    else void client.resetQueries(others);
+  }, [client, current, isLoading]);
+}
+
+// ログイン状態を取り直し、その結果を返す（「ログイン切れ」「メール未確認」と断られたときに使う）
+export async function refetchSession(
+  client: QueryClient,
+): Promise<{ ok: true; user: Account | null } | { ok: false; error: unknown }> {
+  await client.refetchQueries({ queryKey: SESSION_KEY });
+  const state = client.getQueryState<Session>(SESSION_KEY);
+  if (!state || state.status !== "success") return { ok: false, error: state?.error ?? null };
+  return { ok: true, user: state.data?.user ?? null };
 }
 
 // ログイン・ログアウト・アカウント更新のあとに、覚えているログイン状態を入れ替える

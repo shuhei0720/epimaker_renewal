@@ -126,21 +126,70 @@ def test_別の接続元から何度送っても本人の接続元からの1回�
 
 
 def test_接続元の上限で断った分は_相手のアドレスの枠を減らさない(
-    app: FastAPI, client: TestClient, db: Session, mailer: RecordingMailer, clock: FixedClock
+    app: FastAPI, db: Session, mailer: RecordingMailer, clock: FixedClock
 ) -> None:
     """他人のアドレスを連打するだけで、本人の再設定を1日止められないこと。"""
     make_user(db, email="a@example.com")
     with TestClient(app, headers={"Origin": ORIGIN}, client=("198.51.100.7", 4000)) as attacker:
-        statuses = []
-        for _ in range(25):
-            statuses.append(forgot(attacker, "a@example.com").status_code)
-            clock.advance(seconds=61)
-    assert statuses[:10] == [200] * 10
-    assert set(statuses[10:]) == {429}
+        # 接続元の1時間の枠（10回）を、別々のアドレスで使い切る
+        for number in range(10):
+            assert forgot(attacker, f"other{number}@example.com").status_code == 200
+        # そのあとで相手のアドレスへ送り続けても、接続元の上限で断られる
+        statuses = [forgot(attacker, "a@example.com").status_code for _ in range(25)]
+    assert set(statuses) == {429}
+    assert mailer.to("a@example.com") == []
 
-    sent_before = len(mailer.to("a@example.com"))
+    # 断られた25回は数えられていないので、アドレスの枠（20回/日）はまるごと残っている
+    for number in range(20):
+        source = (f"203.0.113.{number + 1}", 4000)
+        with TestClient(app, headers={"Origin": ORIGIN}, client=source) as sender:
+            assert forgot(sender, "a@example.com").status_code == 200
+    assert len(mailer.to("a@example.com")) == 20
+
+
+def test_1つの接続元が何時間かけても_相手のアドレスの枠を使い切れない(
+    app: FastAPI, client: TestClient, db: Session, mailer: RecordingMailer, clock: FixedClock
+) -> None:
+    """接続元の1時間の枠は戻るので、同じアドレスへは1日あたりの回数でも止める。"""
+    make_user(db, email="a@example.com")
+    with TestClient(app, headers={"Origin": ORIGIN}, client=("198.51.100.7", 4000)) as attacker:
+        statuses = []
+        for _ in range(40):
+            statuses.append(forgot(attacker, "a@example.com").status_code)
+            clock.advance(seconds=600)  # 10分おきに、6時間半かけて送り続ける
+    assert statuses[:5] == [200] * 5
+    assert set(statuses[5:]) == {429}
+    assert len(mailer.to("a@example.com")) == 5
+
     assert forgot(client, "a@example.com").status_code == 200
-    assert len(mailer.to("a@example.com")) == sent_before + 1
+    assert len(mailer.to("a@example.com")) == 6
+
+
+def test_同じ接続元から同じアドレスへの1日の上限は_別のアドレスには及ばない(
+    client: TestClient, db: Session, mailer: RecordingMailer, clock: FixedClock
+) -> None:
+    make_user(db, email="a@example.com")
+    make_user(db, email="b@example.com")
+    for _ in range(6):
+        forgot(client, "a@example.com")
+        clock.advance(seconds=600)
+
+    assert forgot(client, "b@example.com").status_code == 200
+    assert len(mailer.to("b@example.com")) == 1
+
+
+def test_同じ接続元から同じアドレスへは_24時間たてばまた送れる(
+    client: TestClient, db: Session, mailer: RecordingMailer, clock: FixedClock
+) -> None:
+    make_user(db, email="a@example.com")
+    for _ in range(5):
+        assert forgot(client, "a@example.com").status_code == 200
+        clock.advance(seconds=600)
+    assert forgot(client, "a@example.com").status_code == 429
+
+    clock.advance(seconds=24 * 60 * 60)
+    assert forgot(client, "a@example.com").status_code == 200
+    assert len(mailer.to("a@example.com")) == 6
 
 
 def test_アドレスあたりの上限を超えたら_同じ応答のままメールだけ送らない(

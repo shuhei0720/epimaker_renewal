@@ -100,6 +100,18 @@ def seed(db: Session, data: dict, now: datetime) -> dict:
                     created_at=created_at + timedelta(minutes=index + 1),
                 )
             )
+        bulk = spec.get("comments_bulk")
+        if bulk:
+            # 「さらに表示」を確かめるための、1ページ（100件）を超えるコメント
+            for number in range(1, bulk["count"] + 1):
+                db.add(
+                    Comment(
+                        episode_id=episode.id,
+                        user_id=users[bulk["user"]].id,
+                        body=f"{bulk['body']}{number}",
+                        created_at=created_at + timedelta(minutes=number),
+                    )
+                )
         episodes[spec["key"]] = episode
 
     alice_bytes = sum(

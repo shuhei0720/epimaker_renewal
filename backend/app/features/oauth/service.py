@@ -84,10 +84,10 @@ def complete(
         profile = provider.fetch_profile(http, settings, exchange)
     except ProviderError:
         raise OAuthFailed("provider_error") from None
-    return _sign_in(db, provider, profile, settings=settings, now=now)
+    return sign_in(db, provider, profile, settings=settings, now=now)
 
 
-def _sign_in(
+def sign_in(
     db: Session, provider: Provider, profile: Profile, *, settings: Settings, now: datetime
 ) -> User:
     email = profile.verified_email
@@ -97,6 +97,16 @@ def _sign_in(
         by_subject=_as_member(by_subject, provider), by_email=_as_member(by_email, provider)
     )
     try:
+        if decision.action is Action.RELEASE_EMAIL_AND_CREATE and by_email is not None:
+            # 読み込んだあとで相手のメール確認やアドレス変更が済んでいるかもしれない。
+            # 行をロックした最新の値で判定し直す（確認を終えた会員からアドレスを外さない）
+            by_email = users_service.lock(db, by_email)
+            if by_email.email != email:
+                by_email = None
+            decision = decide(
+                by_subject=_as_member(by_subject, provider),
+                by_email=_as_member(by_email, provider),
+            )
         if decision.action is Action.REJECT:
             raise OAuthFailed("already_linked_to_another")
         if decision.action is Action.LOGIN and by_subject is not None:

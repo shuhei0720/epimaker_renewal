@@ -70,6 +70,35 @@ def test_開発環境では不備にしない() -> None:
     assert config_problems(settings) == []
 
 
+def test_開発環境でも_手元以外のURLで公開されている鍵なら不備に挙がる() -> None:
+    """.env.example を写しただけのサーバーが、誰でも知っている鍵で動かないようにする。"""
+    for key in (EXAMPLE_SECRET_KEY, DEVELOPMENT_SECRET_KEY, "", "k" * 31):
+        settings = make(
+            vercel_env="", app_env="development", secret_key=key, app_url="https://epimaker.example"
+        )
+        assert config_problems(settings) == ["SECRET_KEY"], key
+
+
+def test_開発環境で手元以外のURLでも_自分で決めた鍵なら不備にしない() -> None:
+    settings = make(
+        vercel_env="", app_env="development", secret_key="k" * 32, app_url="http://192.0.2.10:8000"
+    )
+    assert config_problems(settings) == []
+
+
+def test_開発環境で手元のURLなら_公開されている鍵でも不備にしない() -> None:
+    for url in ("http://localhost:5173", "http://127.0.0.1:8010", "http://[::1]:8000"):
+        for key in (EXAMPLE_SECRET_KEY, ""):
+            settings = make(vercel_env="", app_env="development", secret_key=key, app_url=url)
+            assert config_problems(settings) == [], (url, key)
+
+
+def test_localhostに似せた外部のホスト名は手元とみなさない() -> None:
+    for url in ("http://localhost.evil.example", "http://evil.example/localhost", ""):
+        settings = make(vercel_env="", app_env="development", secret_key="", app_url=url)
+        assert config_problems(settings) == ["SECRET_KEY"], url
+
+
 def test_環境を指定しなければ本番として扱う() -> None:
     """APP_ENV の付け忘れで、開発用の鍵のまま公開されないようにする。"""
     assert Settings.model_fields["app_env"].default == "production"

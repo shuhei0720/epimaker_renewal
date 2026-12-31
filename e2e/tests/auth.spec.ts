@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { heading, linkIn, login, seed, stateOf, unique, user, waitForMail } from "./support.ts";
+import { episode, heading, linkIn, login, seed, stateOf, unique, user, waitForMail } from "./support.ts";
 
 const VERIFY_SUBJECT = "メールアドレスの確認";
 
@@ -141,6 +141,89 @@ test("利用開始前でも、開けるページへはログイン後にその�
   await expect(heading(page, "アカウント")).toBeVisible();
   await expect(page).toHaveURL(/\/profile$/);
 });
+
+test("利用開始前でも開けるページを開こうとして登録した場合も、確認待ち画面に移る（AUTH-01）", async ({ page }) => {
+    const target = `/user/${user("alice").id}`;
+    await page.goto(target);
+    await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(target)}$`));
+    await page.getByRole("link", { name: "ご登録はこちら" }).click();
+    await page.getByLabel("名前").fill("寄り道した会員");
+    await page.getByLabel("メールアドレス").fill(`${unique("detour")}@example.com`);
+    await page.getByLabel("パスワード", { exact: true }).fill(seed().password);
+    await page.getByLabel("パスワードを再入力").fill(seed().password);
+    await page.getByRole("button", { name: "登録", exact: true }).click();
+
+    await expect(page.getByText("ご登録頂きありがとうございます。", { exact: false })).toBeVisible();
+    await expect(page.getByRole("button", { name: "メールアドレス確認リンクの再送" })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/verify-email\\?next=${encodeURIComponent(target)}$`));
+});
+
+test("別のタブで会員が替わったら、前の会員のデータを画面に残さない", async ({ page, context }) => {
+  const before = user("switch_a");
+  const after = user("switch_b");
+  await login(page, before.email);
+  await expect(page).toHaveURL(/\/episode$/);
+  await page.goto("/episode/myepisode");
+  await expect(page.getByText(episode("switch_a_private").title)).toBeVisible();
+  const profile = await context.newPage();
+  await profile.goto("/profile");
+  await expect(profile.getByLabel("名前")).toHaveValue(before.name);
+
+  // 別のタブでログアウトし、別の会員でログインする
+  const other = await context.newPage();
+  await other.goto("/episode");
+  await other.getByRole("button", { name: before.name }).click();
+  await other.getByRole("menuitem", { name: "ログアウト" }).click();
+  await expect(other).toHaveURL(/\/$/);
+  await login(other, after.email);
+  await expect(other).toHaveURL(/\/episode$/);
+
+  // 元のタブに戻る（タブが前面に出たときの合図を送る）
+  for (const tab of [page, profile]) {
+    await tab.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  }
+  await expect(page.getByRole("navigation", { name: "メインメニュー" }).getByRole("button", { name: after.name })).toBeVisible();
+  await expect(page.getByText(episode("switch_a_private").title)).toHaveCount(0);
+  await expect(profile.getByLabel("名前")).toHaveValue(after.name);
+});
+
+test("ログイン状態を確かめられないときは、ログイン画面も出さずエラーを出す（CM0-06）", async ({ page }) => {
+  await page.route("**/api/auth/me", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "エラーが発生しました。", code: "internal_error", errors: {}, request_id: "req-e2e-4" }) }),
+  );
+  await page.goto("/login");
+  await expect(page.getByText("お問い合わせ番号：req-e2e-4")).toBeVisible();
+  await expect(page.getByRole("button", { name: "ログイン", exact: true })).toHaveCount(0);
+});
+
+for (const scenario of [
+  { name: "ログイン切れ", status: 401, code: "unauthenticated" },
+  { name: "メール未確認", status: 403, code: "email_unverified" },
+]) {
+  test(`${scenario.name}と言われて状態を取り直せなかったら、白い画面や往復にせずエラーを出す（CM0-06）`, async ({ browser }) => {
+    const context = await browser.newContext({ storageState: stateOf("alice") });
+    const page = await context.newPage();
+    await page.goto("/episode");
+    await expect(heading(page, "みんなのエピソード一覧")).toBeVisible();
+
+    // ここから先、ページのAPIは断られ、ログイン状態の取り直しも失敗する
+    await page.route("**/api/auth/me", (route) =>
+      route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ message: "エラーが発生しました。", code: "internal_error", errors: {}, request_id: "req-e2e-5" }) }),
+    );
+    await page.route("**/api/episodes/ranking*", (route) =>
+      route.fulfill({
+        status: scenario.status,
+        contentType: "application/json",
+        body: JSON.stringify({ message: "利用できません。", code: scenario.code, errors: {}, request_id: "req-e2e-6" }),
+      }),
+    );
+    await page.getByRole("navigation", { name: "メインメニュー" }).getByRole("link", { name: /いいねランキング/ }).click();
+
+    await expect(page.getByText("お問い合わせ番号：req-e2e-5")).toBeVisible();
+    await expect(page).toHaveURL(/\/ranking$/);
+    await context.close();
+  });
+}
 
 test("ログイン状態を確かめられないときは、ログイン画面へ移さずエラーを出す（CM0-06）", async ({ browser }) => {
   const context = await browser.newContext({ storageState: stateOf("alice") });

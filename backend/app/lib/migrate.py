@@ -65,7 +65,8 @@ class MigrationGate:
             try:
                 self._apply()
             except Exception as error:  # noqa: BLE001 - 失敗は記録して 503 に変える
-                self._last_failure = now
+                # 失敗した時点から数える（ロック待ちで失敗までが長いと、すぐ再試行になってしまう）
+                self._last_failure = self._clock()
                 log_error("migrate.failed", err=error)
                 return False
             self._ready = True

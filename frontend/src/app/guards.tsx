@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation, useSearchParams } from "react-router";
-import { safeNext } from "../lib/safeNext.ts";
+import { destinationAfterSignIn } from "../lib/safeNext.ts";
 import { Spinner } from "../lib/ui/Spinner.tsx";
 import { useAuth } from "../lib/useAuth.ts";
 import { ErrorView, ForbiddenPage } from "./ErrorPages.tsx";
@@ -45,12 +45,19 @@ export function RequireAdmin() {
 // ゲスト専用（ログイン・登録・再設定）。ログイン済みなら、開こうとしていたページ（なければ
 // 「みんなの投稿」）へ移す。ログイン・登録に成功した直後の行き先も、ここだけが決める
 // （画面側でも移動すると、どちらが先に動くかで行き先が変わってしまうため）。
-// 利用開始前かどうかは、ここでは見ない。移った先のガードが、必要なら確認待ち画面へ移す
-// （確認メールのリンクやアカウント編集のように、利用開始前でも開けるページがあるため）
+// 行き先の決め方は destinationAfterSignIn にまとめてある
 export function GuestOnly() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, error } = useAuth();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   if (isLoading) return <Spinner />;
+  // ログイン状態を確かめられないうちは、ログイン・登録の入力もさせない（CM0-06）
+  if (error) return <ErrorView error={error} />;
   if (!user) return <Outlet />;
-  return <Navigate to={safeNext(searchParams.get("next"))} replace />;
+  const destination = destinationAfterSignIn({
+    activated: user.is_activated,
+    from: location.pathname,
+    next: searchParams.get("next"),
+  });
+  return <Navigate to={destination} replace />;
 }

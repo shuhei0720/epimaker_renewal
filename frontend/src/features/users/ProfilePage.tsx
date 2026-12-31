@@ -42,8 +42,16 @@ function SectionHeader({ title, description }: { title: string; description: str
 }
 
 function UnverifiedNotice() {
+  const client = useQueryClient();
   const [sent, setSent] = useState(false);
-  const sender = useSubmit(resendVerification, { fields: [], onSuccess: () => setSent(true) });
+  const sender = useSubmit(resendVerification, {
+    fields: [],
+    onSuccess: ({ already_verified: alreadyVerified }) => {
+      // 別のタブで確認が済んでいたら、送っていないので「送信されました」とは出さず、案内を消す
+      if (alreadyVerified) void client.invalidateQueries({ queryKey: SESSION_KEY });
+      else setSent(true);
+    },
+  });
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
       <p>
@@ -219,7 +227,8 @@ export function ProfilePage() {
   if (!user) return null;
   return (
     <Page title="アカウント">
-      <div className="space-y-6">
+      {/* 会員が替わったら（別のタブでログインし直した場合）、入力欄ごと作り直して前の会員の入力を残さない */}
+      <div key={user.id} className="space-y-6">
         <AccountSection user={user} />
         {user.has_password ? <PasswordSection /> : null}
       </div>

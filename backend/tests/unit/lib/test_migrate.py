@@ -55,6 +55,24 @@ def test_失敗から15秒たてば再試行し成功すれば準備完了にな
     assert applier.calls == 2
 
 
+def test_失敗までに時間がかかっても_失敗した時点から15秒あける() -> None:
+    """ロック待ちで20秒かかって失敗した直後に、次のリクエストがまた20秒待たないこと。"""
+    clock = Clock()
+    calls = 0
+
+    def slow_failure() -> None:
+        nonlocal calls
+        calls += 1
+        clock.now += 20.0
+        raise RuntimeError("lock timeout")
+
+    gate = MigrationGate(slow_failure, clock=clock)
+    gate.ensure_ready()
+    clock.now += 14.9
+    assert gate.ensure_ready() is False
+    assert calls == 1
+
+
 def test_自動適用しない設定なら何もせず準備完了とみなす() -> None:
     applier = Applier(failures=0)
     gate = MigrationGate(applier, clock=Clock(), enabled=False)
