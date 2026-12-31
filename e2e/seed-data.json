@@ -1,0 +1,362 @@
+{
+  "password": "password123",
+  "users": [
+    {
+      "key": "admin",
+      "name": "管理者",
+      "email": "admin@example.com",
+      "admin": true
+    },
+    {
+      "key": "alice",
+      "name": "アリス",
+      "email": "alice@example.com",
+      "bio": "アリスの自己紹介です。"
+    },
+    {
+      "key": "carol",
+      "name": "キャロル",
+      "email": "carol@example.com"
+    },
+    {
+      "key": "reader",
+      "name": "リーダー",
+      "email": "reader@example.com"
+    },
+    {
+      "key": "bob",
+      "name": "ボブ",
+      "email": "bob@example.com"
+    },
+    {
+      "key": "dave",
+      "name": "デイブ",
+      "email": "dave@example.com"
+    },
+    {
+      "key": "pending",
+      "name": "確認待ち",
+      "email": "pending@example.com",
+      "verified": false
+    },
+    {
+      "key": "pending2",
+      "name": "確認待ち2",
+      "email": "pending2@example.com",
+      "verified": false
+    },
+    {
+      "key": "empty",
+      "name": "からっぽ",
+      "email": "empty@example.com"
+    },
+    {
+      "key": "limited",
+      "name": "上限さん",
+      "email": "limited@example.com",
+      "ai_generations": 20
+    },
+    {
+      "key": "victim",
+      "name": "消える会員",
+      "email": "victim@example.com"
+    },
+    {
+      "key": "passworder",
+      "name": "パスワード変更さん",
+      "email": "passworder@example.com"
+    },
+    {
+      "key": "mailer",
+      "name": "メール変更さん",
+      "email": "mailer@example.com"
+    },
+    {
+      "key": "leaver",
+      "name": "ログアウトさん",
+      "email": "leaver@example.com"
+    },
+    {
+      "key": "resetter",
+      "name": "再設定さん",
+      "email": "resetter@example.com"
+    },
+    {
+      "key": "editor",
+      "name": "編集さん",
+      "email": "editor@example.com"
+    },
+    {
+      "key": "roleless",
+      "name": "ロール確認さん",
+      "email": "roleless@example.com"
+    },
+    {
+      "key": "liker1",
+      "name": "いいね1",
+      "email": "liker1@example.com"
+    },
+    {
+      "key": "liker2",
+      "name": "いいね2",
+      "email": "liker2@example.com"
+    },
+    {
+      "key": "liker3",
+      "name": "いいね3",
+      "email": "liker3@example.com"
+    },
+    {
+      "key": "liker4",
+      "name": "いいね4",
+      "email": "liker4@example.com"
+    },
+    {
+      "key": "liker5",
+      "name": "いいね5",
+      "email": "liker5@example.com"
+    }
+  ],
+  "episodes": [
+    {
+      "key": "alice_public",
+      "user": "alice",
+      "title": "アリスの公開エピソード",
+      "body": "アリスが書いた公開の本文です。",
+      "pad_to_bytes": 300,
+      "days_ago": 3,
+      "fields": {
+        "when_text": "小学校の掃除時間",
+        "where_text": "教室で",
+        "who_text": "友達が",
+        "what_text": "先生を",
+        "do_text": "怒らせた",
+        "why_text": "驚かしたから",
+        "how_text": "飛び出してきて",
+        "point": "罰が当たるところ",
+        "beginning": "起の文です。",
+        "development": "承の文です。",
+        "turn": "転の文です。",
+        "conclusion": "結の文です。"
+      },
+      "comments": [
+        {
+          "user": "reader",
+          "body": "リーダーのコメントです。"
+        }
+      ]
+    },
+    {
+      "key": "alice_private",
+      "user": "alice",
+      "title": "アリスの非公開エピソード",
+      "body": "アリスだけが読める本文です。",
+      "pad_to_bytes": 200,
+      "days_ago": 2,
+      "is_public": false
+    },
+    {
+      "key": "carol_long",
+      "user": "carol",
+      "title": "キャロルの長いエピソード",
+      "body": "長い本文のはじまり。",
+      "repeat": "これは省略されるはずの長い本文です。",
+      "repeat_times": 20,
+      "tail": "長い本文のおわり。",
+      "days_ago": 5
+    },
+    {
+      "key": "carol_short",
+      "user": "carol",
+      "title": "キャロルの短いエピソード",
+      "body": "短い本文です。",
+      "days_ago": 6
+    },
+    {
+      "key": "rank1",
+      "user": "carol",
+      "title": "ランキング1位の話",
+      "body": "いいねが一番多い話です。",
+      "days_ago": 10,
+      "likes": [
+        "liker1",
+        "liker2",
+        "liker3",
+        "liker4",
+        "liker5",
+        "reader"
+      ]
+    },
+    {
+      "key": "rank2",
+      "user": "carol",
+      "title": "ランキング2位の話",
+      "body": "いいねが二番目に多い話です。",
+      "days_ago": 11,
+      "likes": [
+        "liker1",
+        "liker2",
+        "liker3",
+        "liker4"
+      ]
+    },
+    {
+      "key": "rank3",
+      "user": "carol",
+      "title": "ランキング3位の話",
+      "body": "いいねが三番目に多い話です。",
+      "days_ago": 12,
+      "likes": [
+        "liker1",
+        "liker2",
+        "liker3"
+      ]
+    },
+    {
+      "key": "filler1",
+      "user": "carol",
+      "title": "埋め草の話1",
+      "body": "埋め草1の本文です。",
+      "days_ago": 20,
+      "likes": [
+        "liker1"
+      ]
+    },
+    {
+      "key": "filler2",
+      "user": "carol",
+      "title": "埋め草の話2",
+      "body": "埋め草2の本文です。",
+      "days_ago": 21,
+      "likes": [
+        "liker1"
+      ]
+    },
+    {
+      "key": "filler3",
+      "user": "carol",
+      "title": "埋め草の話3",
+      "body": "埋め草3の本文です。",
+      "days_ago": 22,
+      "likes": [
+        "liker1"
+      ]
+    },
+    {
+      "key": "filler4",
+      "user": "carol",
+      "title": "埋め草の話4",
+      "body": "埋め草4の本文です。",
+      "days_ago": 23,
+      "likes": [
+        "liker1"
+      ]
+    },
+    {
+      "key": "filler5",
+      "user": "carol",
+      "title": "埋め草の話5",
+      "body": "埋め草5の本文です。",
+      "days_ago": 24,
+      "likes": [
+        "liker1"
+      ]
+    },
+    {
+      "key": "filler6",
+      "user": "carol",
+      "title": "埋め草の話6",
+      "body": "埋め草6の本文です。",
+      "days_ago": 25,
+      "likes": [
+        "liker1"
+      ]
+    },
+    {
+      "key": "filler7",
+      "user": "carol",
+      "title": "埋め草の話7",
+      "body": "埋め草7の本文です。",
+      "days_ago": 26,
+      "likes": [
+        "liker1"
+      ]
+    },
+    {
+      "key": "filler8",
+      "user": "carol",
+      "title": "埋め草の話8",
+      "body": "埋め草8の本文です。",
+      "days_ago": 27,
+      "likes": [
+        "liker1"
+      ]
+    },
+    {
+      "key": "reader_public",
+      "user": "reader",
+      "title": "リーダーの公開エピソード",
+      "body": "リーダーが書いた公開の本文です。",
+      "days_ago": 7,
+      "comments": [
+        {
+          "user": "alice",
+          "body": "アリスからのコメントです。"
+        },
+        {
+          "user": "carol",
+          "body": "キャロルからのコメントです。"
+        }
+      ]
+    },
+    {
+      "key": "reader_private",
+      "user": "reader",
+      "title": "リーダーの非公開エピソード",
+      "body": "リーダーだけが読める本文です。",
+      "days_ago": 8,
+      "is_public": false
+    },
+    {
+      "key": "victim_public",
+      "user": "victim",
+      "title": "消える会員のエピソード",
+      "body": "会員が消えても残る本文です。",
+      "days_ago": 30,
+      "comments": [
+        {
+          "user": "victim",
+          "body": "消える会員のコメントです。"
+        }
+      ]
+    },
+    {
+      "key": "dave_private",
+      "user": "dave",
+      "title": "デイブの非公開エピソード",
+      "body": "デイブだけが読める本文です。",
+      "days_ago": 9,
+      "is_public": false
+    },
+    {
+      "key": "dave_public",
+      "user": "dave",
+      "title": "デイブの公開エピソード",
+      "body": "デイブが書いた公開の本文です。",
+      "days_ago": 9,
+      "comments": [
+        {
+          "user": "carol",
+          "body": "キャロルのコメントです。"
+        }
+      ]
+    },
+    {
+      "key": "bob_edit",
+      "user": "bob",
+      "title": "ボブの編集用エピソード",
+      "body": "ボブが書いた本文です。",
+      "days_ago": 4
+    }
+  ]
+}
