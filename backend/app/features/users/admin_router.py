@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -17,7 +17,7 @@ from app.lib.clock import get_now
 from app.lib.config import Settings, get_settings
 from app.lib.db import get_db
 from app.lib.mail import Mailer, get_mailer
-from app.lib.pagination import Page
+from app.lib.pagination import Page, PageNumber, RecordId
 from app.lib.validation import parse_input
 
 router = APIRouter(prefix="/api/admin/users", tags=["admin"])
@@ -31,7 +31,7 @@ class AdminUpdateOut(BaseModel):
 
 @router.get("", response_model=Page[AdminUserRow])
 def list_users(
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: PageNumber = 1,
     current: CurrentUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> Page[AdminUserRow]:
@@ -40,7 +40,7 @@ def list_users(
 
 @router.get("/{user_id}", response_model=AdminUserOut)
 def show_user(
-    user_id: int,
+    user_id: RecordId,
     current: CurrentUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> AdminUserOut:
@@ -49,7 +49,7 @@ def show_user(
 
 @router.patch("/{user_id}", response_model=AdminUpdateOut)
 def update_user(
-    user_id: int,
+    user_id: RecordId,
     response: Response,
     name: Annotated[str | None, Form()] = None,
     email: Annotated[str | None, Form()] = None,
@@ -89,7 +89,7 @@ def update_user(
 
 @router.delete("/{user_id}", response_model=MessageOut)
 def delete_user(
-    user_id: int,
+    user_id: RecordId,
     current: CurrentUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> MessageOut:
@@ -99,8 +99,8 @@ def delete_user(
 
 @router.put("/{user_id}/roles/{role_id}", response_model=AdminUserOut)
 def attach_role(
-    user_id: int,
-    role_id: int,
+    user_id: RecordId,
+    role_id: RecordId,
     current: CurrentUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> AdminUserOut:
@@ -110,8 +110,8 @@ def attach_role(
 
 @router.delete("/{user_id}/roles/{role_id}", response_model=AdminUserOut)
 def detach_role(
-    user_id: int,
-    role_id: int,
+    user_id: RecordId,
+    role_id: RecordId,
     current: CurrentUser = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> AdminUserOut:

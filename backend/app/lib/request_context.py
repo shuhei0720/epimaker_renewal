@@ -19,8 +19,13 @@ from app.lib.errors import (
 )
 from app.lib.logging import log_error, log_info, request_id_var
 from app.lib.origin_check import is_request_origin_allowed
+from app.lib.security_headers import PAGE_SECURITY_HEADERS
 
 API_PREFIXES = ("/api/", "/sitemap.xml")
+
+
+def _is_api_path(path: str) -> bool:
+    return path == "/api" or path.startswith(API_PREFIXES)
 
 
 def _request_id(request: Request) -> str | None:
@@ -40,7 +45,7 @@ def install_request_context(app: FastAPI, settings: Settings, problems: list[str
         request_id = uuid.uuid4().hex[:16]
         request.state.request_id = request_id
         token = request_id_var.set(request_id)
-        is_api = request.url.path.startswith(API_PREFIXES)
+        is_api = _is_api_path(request.url.path)
         try:
             if is_api and problems:
                 response: Response = _error(request, 503, GENERIC_ERROR_MESSAGE, "misconfigured")
@@ -52,7 +57,7 @@ def install_request_context(app: FastAPI, settings: Settings, problems: list[str
             else:
                 try:
                     response = await call_next(request)
-                    if response.headers.get("content-type", "").startswith("text/html"):
+                    if is_api and response.headers.get("content-type", "").startswith("text/html"):
                         # API のパスに画面（SPA の index.html）を返さない
                         missing = not_found()
                         response = _error(request, 404, missing.message, missing.code)
@@ -67,6 +72,10 @@ def install_request_context(app: FastAPI, settings: Settings, problems: list[str
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("X-Content-Type-Options", "nosniff")
             response.headers.setdefault("Referrer-Policy", "same-origin")
+        else:
+            # FastAPI が画面も配信する場合（ローカル・E2E・FRONTEND_DIST を使うデプロイ）
+            for name, value in PAGE_SECURITY_HEADERS.items():
+                response.headers.setdefault(name, value)
         return response
 
     @app.exception_handler(AppError)

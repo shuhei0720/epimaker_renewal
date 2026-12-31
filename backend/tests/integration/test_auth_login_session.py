@@ -179,6 +179,7 @@ def test_meは会員の状態を返しパスワードやSNSのIDは返さない(
         "is_activated": True,
         "email_verified": True,
         "has_password": True,
+        "can_change_email": True,
     }
 
 

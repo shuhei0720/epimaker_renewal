@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -21,12 +21,11 @@ from app.lib.config import Settings, get_settings
 from app.lib.db import get_db
 from app.lib.errors import not_found
 from app.lib.mail import Mailer, get_mailer
-from app.lib.pagination import Page
+from app.lib.pagination import Page, PageNumber, RecordId
 from app.lib.validation import parse_input
 
 router = APIRouter(prefix="/api", tags=["users"])
 
-PageNumber = Annotated[int, Query(ge=1)]
 CardPage = Page[EpisodeCard]
 AVATAR_CACHE = "public, max-age=31536000, immutable"
 
@@ -39,7 +38,7 @@ class ProfileOut(BaseModel):
 
 @router.get("/users/{user_id}", response_model=UserPageOut)
 def show_user(
-    user_id: int,
+    user_id: RecordId,
     current: CurrentUser = Depends(require_user),
     db: Session = Depends(get_db),
 ) -> UserPageOut:
@@ -48,7 +47,7 @@ def show_user(
 
 @router.get("/users/{user_id}/episodes", response_model=CardPage)
 def user_episodes(
-    user_id: int,
+    user_id: RecordId,
     page: PageNumber = 1,
     current: CurrentUser = Depends(require_user),
     db: Session = Depends(get_db),
@@ -60,7 +59,7 @@ def user_episodes(
 
 @router.get("/users/{user_id}/liked-episodes", response_model=CardPage)
 def user_liked_episodes(
-    user_id: int,
+    user_id: RecordId,
     page: PageNumber = 1,
     current: CurrentUser = Depends(require_user),
     db: Session = Depends(get_db),
@@ -76,7 +75,7 @@ def user_liked_episodes(
 
 @router.get("/users/{user_id}/commented-episodes", response_model=CardPage)
 def user_commented_episodes(
-    user_id: int,
+    user_id: RecordId,
     page: PageNumber = 1,
     current: CurrentUser = Depends(require_user),
     db: Session = Depends(get_db),
@@ -96,7 +95,7 @@ def user_commented_episodes(
 
 
 @router.get("/users/{user_id}/avatar")
-def user_avatar(user_id: int, db: Session = Depends(get_db)) -> Response:
+def user_avatar(user_id: RecordId, db: Session = Depends(get_db)) -> Response:
     """作り直した WebP だけを返す。URL に版番号が付くので長期キャッシュできる。"""
     data = service.read_avatar(db, user_id)
     if data is None:

@@ -6,19 +6,24 @@
 import threading
 from collections.abc import Callable
 
+import pytest
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app.features.auth import service as auth_service
 from app.features.auth.schemas import RegisterInput
+from app.features.comments import service as comments_service
+from app.features.comments.schemas import CommentInput
 from app.features.episodes import repository as episodes_repository
 from app.features.episodes import service as episodes_service
-from app.features.episodes.models import EpisodeLike
+from app.features.episodes.models import Episode, EpisodeLike
 from app.features.users import service as users_service
 from app.features.users.models import User
+from app.features.users.schemas import AdminUserInput, ProfileInput
 from app.lib.actor import Actor
 from app.lib.config import get_settings
 from app.lib.errors import AppError
+from app.lib.signed_tokens import issue_token
 from tests.support.environment import NOW
 from tests.support.factories import PASSWORD, make_episode, make_user
 from tests.support.fakes import RecordingMailer
@@ -107,3 +112,172 @@ def test_同じメールアドレスの同時登録は片方が422になり500�
     assert results[0].errors == {"email": ["メールアドレスの値は既に存在しています。"]}
     with Session(committed_engine) as check:
         assert check.scalars(select(User.name)).all() == ["先に来た人"]
+
+
+def app_session(engine: Engine) -> Session:
+    """アプリと同じ設定のセッション（確定しても、読み込み済みの値を読み直さない）。"""
+    return Session(engine, expire_on_commit=False)
+
+
+def _verification_token(user: User) -> str:
+    return issue_token(
+        get_settings().signing_key,
+        auth_service.VERIFY_PURPOSE,
+        {"uid": user.id, "email": user.email},
+        ttl=auth_service.VERIFY_TTL,
+        now=NOW,
+    )
+
+
+def _change_email_in(session: Session, user_id: int, email: str) -> None:
+    user = session.get(User, user_id)
+    assert user is not None
+    users_service.update_profile(
+        session,
+        user,
+        ProfileInput(name=user.name, email=email, current_password=PASSWORD),
+        None,
+        mailer=RecordingMailer(),
+        settings=get_settings(),
+        now=NOW,
+    )
+
+
+def test_確認の途中でメールアドレスが変わったら_新しいアドレスは確認済みにならない(
+    committed_engine: Engine,
+) -> None:
+    """自分のアドレス宛ての確認リンクで、他人のアドレスを確認済みにできないこと。"""
+    with Session(committed_engine) as setup:
+        member = make_user(setup, email="mine@example.com", verified=False)
+        member_id, token = member.id, _verification_token(member)
+
+    with app_session(committed_engine) as verifying, app_session(committed_engine) as changing:
+        # 確認の処理が会員を読み込んだあと、確定する前に、別のリクエストがアドレスを変える
+        stale = verifying.get(User, member_id)
+        assert stale is not None and stale.email == "mine@example.com"
+        _change_email_in(changing, member_id, "victim@example.com")
+
+        with pytest.raises(AppError) as raised:
+            auth_service.verify_email(verifying, stale, token, settings=get_settings(), now=NOW)
+
+    assert raised.value.status_code == 422
+    with Session(committed_engine) as check:
+        saved = check.get(User, member_id)
+        assert saved is not None
+        assert (saved.email, saved.email_verified_at) == ("victim@example.com", None)
+
+
+def test_メールアドレス変更の途中で確認が済んでも_新しいアドレスは未確認になる(
+    committed_engine: Engine,
+) -> None:
+    with Session(committed_engine) as setup:
+        member = make_user(setup, email="mine@example.com", verified=False)
+        member_id, token = member.id, _verification_token(member)
+
+    with app_session(committed_engine) as changing, app_session(committed_engine) as verifying:
+        # 変更の処理が会員を読み込んだあと、確定する前に、別のリクエストが確認を済ませる
+        stale = changing.get(User, member_id)
+        assert stale is not None and stale.email_verified_at is None
+        fresh = verifying.get(User, member_id)
+        assert fresh is not None
+        auth_service.verify_email(verifying, fresh, token, settings=get_settings(), now=NOW)
+
+        _change_email_in(changing, member_id, "victim@example.com")
+
+    with Session(committed_engine) as check:
+        saved = check.get(User, member_id)
+        assert saved is not None
+        assert (saved.email, saved.email_verified_at) == ("victim@example.com", None)
+
+
+def test_管理者によるメールアドレス変更の途中で確認が済んでも_新しいアドレスは未確認になる(
+    committed_engine: Engine,
+) -> None:
+    with Session(committed_engine) as setup:
+        admin = make_user(setup, admin=True)
+        member = make_user(setup, email="mine@example.com", verified=False)
+        admin_id, member_id, token = admin.id, member.id, _verification_token(member)
+
+    with app_session(committed_engine) as changing, app_session(committed_engine) as verifying:
+        stale = changing.get(User, member_id)
+        assert stale is not None and stale.email_verified_at is None
+        fresh = verifying.get(User, member_id)
+        assert fresh is not None
+        auth_service.verify_email(verifying, fresh, token, settings=get_settings(), now=NOW)
+
+        users_service.admin_update(
+            changing,
+            Actor(id=admin_id, is_admin=True),
+            member_id,
+            AdminUserInput(name="会員", email="victim@example.com"),
+            None,
+            mailer=RecordingMailer(),
+            settings=get_settings(),
+        )
+
+    with Session(committed_engine) as check:
+        saved = check.get(User, member_id)
+        assert saved is not None
+        assert (saved.email, saved.email_verified_at) == ("victim@example.com", None)
+
+
+def test_パスワード変更とログアウトが重なっても_セッションの版は2つ進む(
+    committed_engine: Engine,
+) -> None:
+    """片方の加算が失われると、変更前に発行した Cookie が生き残ってしまう。"""
+    with Session(committed_engine) as setup:
+        member_id = make_user(setup).id
+
+    with app_session(committed_engine) as changing, app_session(committed_engine) as leaving:
+        stale = changing.get(User, member_id)
+        assert stale is not None and stale.session_version == 1
+        fresh = leaving.get(User, member_id)
+        assert fresh is not None
+        auth_service.logout(leaving, fresh)
+
+        users_service.set_password(stale, "new-hash")
+        changing.commit()
+
+    with Session(committed_engine) as check:
+        assert check.scalars(select(User.session_version)).one() == 3
+
+
+def test_コメントの直前にエピソードが消されたら404(committed_engine: Engine) -> None:
+    with Session(committed_engine) as setup:
+        owner, reader = make_user(setup), make_user(setup)
+        episode = make_episode(setup, user=owner)
+        reader_id, episode_id = reader.id, episode.id
+
+    waited, results = run_while_first_is_pending(
+        committed_engine,
+        lambda session: session.delete(session.get(Episode, episode_id)),
+        lambda session: comments_service.create(
+            session,
+            Actor(id=reader_id, is_admin=False),
+            episode_id,
+            CommentInput(body="間に合わなかった感想"),
+        ),
+    )
+
+    assert waited
+    assert len(results) == 1 and isinstance(results[0], AppError)
+    assert results[0].status_code == 404
+
+
+def test_いいねの直前にエピソードが消されたら404(committed_engine: Engine) -> None:
+    with Session(committed_engine) as setup:
+        owner, reader = make_user(setup), make_user(setup)
+        episode = make_episode(setup, user=owner)
+        reader_id, episode_id = reader.id, episode.id
+
+    waited, results = run_while_first_is_pending(
+        committed_engine,
+        lambda session: session.delete(session.get(Episode, episode_id)),
+        lambda session: episodes_service.like(
+            session, Actor(id=reader_id, is_admin=False), episode_id
+        ),
+    )
+
+    assert waited
+    assert len(results) == 1 and isinstance(results[0], AppError)
+    assert results[0].status_code == 404

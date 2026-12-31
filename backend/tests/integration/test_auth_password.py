@@ -125,6 +125,40 @@ def test_別の接続元から何度送っても本人の接続元からの1回�
     assert len(mailer.to("a@example.com")) >= 2
 
 
+def test_接続元の上限で断った分は_相手のアドレスの枠を減らさない(
+    app: FastAPI, client: TestClient, db: Session, mailer: RecordingMailer, clock: FixedClock
+) -> None:
+    """他人のアドレスを連打するだけで、本人の再設定を1日止められないこと。"""
+    make_user(db, email="a@example.com")
+    with TestClient(app, headers={"Origin": ORIGIN}, client=("198.51.100.7", 4000)) as attacker:
+        statuses = []
+        for _ in range(25):
+            statuses.append(forgot(attacker, "a@example.com").status_code)
+            clock.advance(seconds=61)
+    assert statuses[:10] == [200] * 10
+    assert set(statuses[10:]) == {429}
+
+    sent_before = len(mailer.to("a@example.com"))
+    assert forgot(client, "a@example.com").status_code == 200
+    assert len(mailer.to("a@example.com")) == sent_before + 1
+
+
+def test_アドレスあたりの上限を超えたら_同じ応答のままメールだけ送らない(
+    app: FastAPI, db: Session, mailer: RecordingMailer
+) -> None:
+    """上限に達したことを応答で知らせない（登録の有無の手がかりにも、締め出しの合図にもしない）。"""
+    make_user(db, email="a@example.com")
+    responses = []
+    for number in range(21):
+        source = (f"198.51.100.{number + 1}", 4000)
+        with TestClient(app, headers={"Origin": ORIGIN}, client=source) as sender:
+            responses.append(forgot(sender, "a@example.com"))
+
+    assert [response.status_code for response in responses] == [200] * 21
+    assert responses[-1].json() == {"message": SENT}
+    assert len(mailer.to("a@example.com")) == 20
+
+
 def test_正しいトークンでパスワードが変わり古いセッションは無効になる(
     app: FastAPI, client: TestClient, db: Session, mailer: RecordingMailer
 ) -> None:

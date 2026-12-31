@@ -64,9 +64,16 @@ def test_BMPは受け付けない() -> None:
         normalize_avatar(image_bytes("BMP"))
 
 
-def test_4000万画素を超える画像は拒否する() -> None:
+def test_1600万画素ちょうどの画像は受け付ける() -> None:
     buffer = io.BytesIO()
-    Image.new("1", (8000, 5001)).save(buffer, format="PNG")
+    Image.new("1", (4000, 4000)).save(buffer, format="PNG")
+    assert opened(normalize_avatar(buffer.getvalue())).size == (512, 512)
+
+
+def test_1600万画素を超える画像は拒否する() -> None:
+    """小さなファイルでも、展開すると大量のメモリを使う画像がある。"""
+    buffer = io.BytesIO()
+    Image.new("1", (4000, 4001)).save(buffer, format="PNG")
     assert len(buffer.getvalue()) <= MAX_AVATAR_BYTES
     with pytest.raises(InvalidAvatar):
         normalize_avatar(buffer.getvalue())

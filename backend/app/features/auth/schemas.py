@@ -54,3 +54,9 @@ class RegisterOut(BaseModel):
 
 class MessageOut(BaseModel):
     message: str
+
+
+class ResendOut(BaseModel):
+    message: str
+    # 別のタブなどで確認が済んでいた場合は true（画面はログイン状態を読み直して先へ進む）
+    already_verified: bool

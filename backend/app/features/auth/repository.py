@@ -26,8 +26,14 @@ def get_reset_token(db: Session, email: str) -> PasswordResetToken | None:
     return db.get(PasswordResetToken, email)
 
 
-def delete_reset_token(db: Session, email: str) -> None:
-    db.execute(delete(PasswordResetToken).where(PasswordResetToken.email == email))
+def consume_reset_token(db: Session, email: str, token_hash: str) -> bool:
+    """トークンを消す。消せたときだけ True（同時に使われても成功するのは1回）。"""
+    deleted = db.execute(
+        delete(PasswordResetToken)
+        .where(PasswordResetToken.email == email, PasswordResetToken.token_hash == token_hash)
+        .returning(PasswordResetToken.email)
+    )
+    return deleted.first() is not None
 
 
 def purge_reset_tokens(db: Session, *, older_than: datetime) -> None:

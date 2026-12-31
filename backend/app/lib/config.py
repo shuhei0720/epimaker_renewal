@@ -5,15 +5,19 @@ from urllib.parse import urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# どちらも本物の鍵ではない。本番でこの値のままなら起動時の検査で止める
+# どちらも本物の鍵ではない（リポジトリで公開されている）。本番でこの値なら検査で止める
 EXAMPLE_SECRET_KEY = "change-me-to-a-random-string-of-32-chars-or-more"  # noqa: S105
 DEVELOPMENT_SECRET_KEY = "development-only-secret-key-do-not-use-in-production"  # noqa: S105
+PUBLIC_SECRET_KEYS = (EXAMPLE_SECRET_KEY, DEVELOPMENT_SECRET_KEY)
+# 本番扱いにしない環境。ここに無い値（未設定・書き間違いを含む）は、すべて本番として扱う
+NON_PRODUCTION_ENVIRONMENTS = ("development", "test")
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
-    app_env: str = "development"
+    # 付け忘れても安全側に倒れるよう、既定は本番。ローカルでは .env で development にする
+    app_env: str = "production"
     vercel_env: str = ""
     vercel: str = ""
     app_name: str = "EpiMaker"
@@ -52,7 +56,9 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
-        return self.vercel_env in ("production", "preview") or self.app_env == "production"
+        if self.vercel_env in ("production", "preview"):
+            return True
+        return self.app_env not in NON_PRODUCTION_ENVIRONMENTS
 
     @property
     def on_vercel(self) -> bool:
@@ -80,7 +86,7 @@ def config_problems(settings: Settings) -> list[str]:
     problems: list[str] = []
     if not settings.database_url:
         problems.append("DATABASE_URL")
-    if len(settings.secret_key) < 32 or settings.secret_key == EXAMPLE_SECRET_KEY:
+    if len(settings.secret_key) < 32 or settings.secret_key in PUBLIC_SECRET_KEYS:
         problems.append("SECRET_KEY")
     if not _is_safe_app_url(settings.app_url):
         problems.append("APP_URL")

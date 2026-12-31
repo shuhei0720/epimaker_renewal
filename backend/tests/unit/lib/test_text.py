@@ -27,3 +27,15 @@ def test_中身があれば前後の空白を除いて返す() -> None:
 
 def test_文字列以外は変えない() -> None:
     assert strip_text(123) == 123
+
+
+def test_改行はLFにそろえる() -> None:
+    """ブラウザはフォーム送信時に改行を CRLF にする。そろえないと改行1つが2文字と数えられる。"""
+    assert strip_text("一行目\r\n二行目\r三行目\n四行目") == "一行目\n二行目\n三行目\n四行目"
+    assert blank_to_none("一行目\r\n二行目") == "一行目\n二行目"
+
+
+def test_NUL文字は取り除く() -> None:
+    """PostgreSQL の文字列は NUL を持てない（保存時にエラーになる）。"""
+    assert strip_text("a\x00b") == "ab"
+    assert blank_to_none("\x00") is None

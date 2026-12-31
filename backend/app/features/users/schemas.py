@@ -38,6 +38,7 @@ class AccountOut(BaseModel):
     is_activated: bool
     email_verified: bool
     has_password: bool
+    can_change_email: bool
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import Connection, create_engine, func, select, text
 from sqlalchemy.pool import NullPool
 
 from app.lib.logging import log_error, log_info, log_warn
@@ -78,12 +78,25 @@ def alembic_config() -> Config:
     return config
 
 
+def migration_needed(connection: Connection) -> bool:
+    """この接続先のDBに、未適用のマイグレーションがあるかどうか。"""
+    scripts = ScriptDirectory.from_config(alembic_config())
+    current = MigrationContext.configure(connection).get_current_revision()
+    action = decide_migration(
+        current=current,
+        head=scripts.get_current_head(),
+        known={script.revision for script in scripts.walk_revisions()},
+    )
+    if action == "skip_newer_database":
+        log_warn("migrate.database_is_newer", revision=current)
+    return action == "upgrade"
+
+
 def upgrade_to_head(database_url: str) -> None:
     """未適用分を適用する。同時に呼ばれても1回だけ適用されるよう排他ロックを取る。"""
     config = alembic_config()
     scripts = ScriptDirectory.from_config(config)
     head = scripts.get_current_head()
-    known = {script.revision for script in scripts.walk_revisions()}
     engine = create_engine(
         database_url,
         poolclass=NullPool,
@@ -92,12 +105,9 @@ def upgrade_to_head(database_url: str) -> None:
     )
     try:
         with engine.connect() as connection:
-            current = MigrationContext.configure(connection).get_current_revision()
+            needed = migration_needed(connection)
             connection.rollback()
-            action = decide_migration(current=current, head=head, known=known)
-            if action == "skip_newer_database":
-                log_warn("migrate.database_is_newer", revision=current)
-            if action != "upgrade":
+            if not needed:
                 return
         with engine.begin() as connection:
             connection.execute(text("SET LOCAL lock_timeout = '20s'"))

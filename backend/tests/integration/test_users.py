@@ -19,7 +19,7 @@ from tests.support.factories import (
     make_like,
     make_user,
 )
-from tests.support.fakes import RecordingMailer
+from tests.support.fakes import FixedClock, RecordingMailer
 
 
 def png_bytes(size: tuple[int, int] = (30, 20)) -> bytes:
@@ -181,6 +181,58 @@ def test_自己紹介は1000文字まで(client: TestClient, db: Session) -> Non
     rejected = patch_profile(client, name="名前", bio="あ" * 1001)
     assert rejected.status_code == 422
     assert rejected.json()["errors"] == {"bio": ["自己紹介は、1000文字以下で指定してください。"]}
+
+
+def test_自己紹介の改行は1文字として数える(client: TestClient, db: Session) -> None:
+    """ブラウザは改行を CRLF で送る。1000文字ちょうどが、改行のせいで弾かれないこと。"""
+    login_as(client, make_user(db))
+    bio = "あ" * 500 + "\r\n" + "い" * 499
+
+    response = patch_profile(client, name="名前", bio=bio)
+
+    assert response.status_code == 200
+    assert response.json()["user"]["bio"] == "あ" * 500 + "\n" + "い" * 499
+
+
+def test_NUL文字が混ざっていても保存できる(client: TestClient, db: Session) -> None:
+    login_as(client, make_user(db))
+
+    response = patch_profile(client, name="な\x00まえ", bio="自己\x00紹介")
+
+    assert response.status_code == 200
+    assert (response.json()["user"]["name"], response.json()["user"]["bio"]) == (
+        "なまえ",
+        "自己紹介",
+    )
+
+
+def test_登録済みかどうかを_メールアドレス変更で調べ続けることはできない(
+    client: TestClient, db: Session, clock: FixedClock
+) -> None:
+    """登録済みのアドレスを当てた回も、1日の変更回数に数える。"""
+    for number in range(6):
+        make_user(db, email=f"taken{number}@example.com")
+    login_as(client, make_user(db, email="me@example.com"))
+
+    statuses = []
+    for number in range(6):
+        response = patch_profile(
+            client, name="名前", email=f"taken{number}@example.com", current_password=PASSWORD
+        )
+        statuses.append(response.status_code)
+        clock.advance(seconds=61)  # 1分あたりのパスワード試行の制限とは別であることを確かめる
+
+    assert statuses == [422, 422, 422, 422, 422, 429]
+
+
+def test_メールアドレスを変えられるかどうかを本人の情報に含める(
+    client: TestClient, db: Session
+) -> None:
+    login_as(client, make_user(db))
+    assert client.get("/api/profile").json()["can_change_email"] is True
+
+    login_as(client, make_user(db, password=None, google_id="google-9"))
+    assert client.get("/api/profile").json()["can_change_email"] is False
 
 
 def test_自己紹介を空にすると未入力として保存する(client: TestClient, db: Session) -> None:

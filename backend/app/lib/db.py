@@ -9,7 +9,12 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sess
 
 from app.lib.config import get_settings
 from app.lib.errors import GENERIC_ERROR_MESSAGE, AppError
-from app.lib.migrate import MigrationGate, should_auto_migrate, upgrade_to_head
+from app.lib.migrate import (
+    MigrationGate,
+    migration_needed,
+    should_auto_migrate,
+    upgrade_to_head,
+)
 
 
 class Base(DeclarativeBase):
@@ -59,8 +64,17 @@ def get_sessionmaker() -> sessionmaker[Session]:
 def get_migration_gate() -> MigrationGate:
     settings = get_settings()
     url = normalize_database_url(settings.migration_database_url or settings.database_url)
+
+    def apply() -> None:
+        # 版の確認は通常の接続で済ませる。適用が必要なときだけ、専用（直接接続）のURLにつなぐ。
+        # こうしておくと、直接接続だけが不調でも、スキーマが最新ならサービスは止まらない
+        with get_engine().connect() as connection:
+            if not migration_needed(connection):
+                return
+        upgrade_to_head(url)
+
     return MigrationGate(
-        lambda: upgrade_to_head(url),
+        apply,
         enabled=should_auto_migrate(
             vercel_env=settings.vercel_env, auto_migrate=settings.auto_migrate
         ),

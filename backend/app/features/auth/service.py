@@ -34,6 +34,9 @@ RESET_DONE = "パスワードをリセットしました。"
 RESET_INVALID = "このリセットURLは無効です。"
 VERIFY_INVALID = "この確認リンクは無効です。確認メールを再送してください。"
 MAIL_FAILED = "メールを送信できませんでした。時間をおいて再度お試しください。"
+NO_EMAIL = "メールアドレスが登録されていません。"
+RESENT = "確認メールを再送しました。"
+ALREADY_VERIFIED = "メールアドレスは確認済みです。"
 
 VERIFY_PURPOSE = "verify_email"
 VERIFY_TTL = timedelta(minutes=60)
@@ -111,22 +114,30 @@ def logout(db: Session, user: User) -> None:
 
 def resend_verification(
     db: Session, user: User, *, mailer: Mailer, settings: Settings, now: datetime
-) -> None:
+) -> bool:
+    """確認メールを送り直す。すでに確認済みなら送らずに True を返す。"""
+    if user.email is None:
+        raise field_error("email", NO_EMAIL)
+    if user.email_verified_at is not None:
+        return True
     subject = str(user.id)
     _limit(db, "verify:minute", subject, limit=6, window=timedelta(minutes=1), now=now)
     _limit(db, "verify:day", subject, limit=20, window=timedelta(days=1), now=now)
-    if user.email is None or user.email_verified_at is not None:
-        return
     try:
         _send_verification(user, mailer=mailer, settings=settings, now=now)
     except MailError:
         raise AppError(502, MAIL_FAILED, code="mail_failed") from None
+    return False
 
 
 def verify_email(db: Session, user: User, token: str, *, settings: Settings, now: datetime) -> None:
     """リンクのトークンが、ログイン中の会員の今のメールアドレス宛てに出したものなら確認済みにする。"""
     claims = read_token(settings.signing_key, VERIFY_PURPOSE, token, now=now)
-    if claims is None or claims.get("uid") != user.id or claims.get("email") != user.email:
+    if claims is None or claims.get("uid") != user.id:
+        raise field_error("token", VERIFY_INVALID)
+    # 同時に来たメールアドレスの変更と入れ違いにならないよう、行をロックした最新の値で確かめる
+    user = users_service.lock(db, user)
+    if claims.get("email") != user.email:
         raise field_error("token", VERIFY_INVALID)
     users_service.mark_email_verified(user, now=now)
     users_service.grant_initial_admin_if_eligible(db, user, settings)
@@ -138,8 +149,14 @@ def forgot_password(
 ) -> None:
     """会員の有無・送信の成否にかかわらず、呼び出し側は同じ応答を返す。"""
     _limit(db, "forgot:pair", f"{email}|{ip}", limit=1, window=timedelta(minutes=1), now=now)
-    _limit(db, "forgot:email", email, limit=20, window=timedelta(days=1), now=now)
+    # 接続元を先に数える。断った分でアドレスの枠を減らすと、他人が本人の再設定を止められてしまう
     _limit(db, "forgot:ip", ip, limit=10, window=timedelta(hours=1), now=now)
+    by_address = rate_limit.hit(
+        db, action="forgot:email", subject=email, limit=20, window=timedelta(days=1), now=now
+    )
+    if not by_address.allowed:
+        # 上限に達したことは応答で知らせず、メールだけ送らない
+        return
 
     user = users_service.find_by_email(db, email)
     if user is None:
@@ -170,12 +187,14 @@ def reset_password(
     )
     if not valid or user is None:
         raise field_error("email", RESET_INVALID)
+    # 同じリンクが同時に2回送られても、トークンを消せた側だけを成功にする
+    if not repository.consume_reset_token(db, data.email, _hash_token(data.token)):
+        raise field_error("email", RESET_INVALID)
 
     if user.email_verified_at is None:
         # 持ち主と確かめられていないアドレスに付いていたSNS連携は、他人のものかもしれないので外す
         users_service.clear_provider_ids(user)
     users_service.set_password(user, hash_password(data.password, rounds=settings.bcrypt_rounds))
-    repository.delete_reset_token(db, data.email)
     db.commit()
 
 

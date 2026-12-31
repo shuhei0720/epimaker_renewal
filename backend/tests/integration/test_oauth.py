@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.features.oauth import service as oauth_service
 from app.features.oauth.dependencies import get_oauth_http
 from app.features.oauth.pkce import challenge_for
 from app.features.users.models import User
@@ -472,6 +473,19 @@ def test_プロバイダにつながらなければログイン画面へ戻す(
 ) -> None:
     providers.network_down = True
     assert_failed(sign_in(client, providers, "google"), "google", client)
+
+
+def test_戻りの処理で想定外の失敗が起きても_ログイン画面へ戻す(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ブラウザが直接開くURLなので、エラーの JSON をそのまま見せない。"""
+
+    def explode(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("database is down")
+
+    monkeypatch.setattr(oauth_service, "complete", explode)
+
+    assert_failed(finish(client, "google", code="c", state="s"), "google", client)
 
 
 def test_プロフィールにIDが無ければ失敗する(

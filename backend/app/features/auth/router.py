@@ -14,6 +14,7 @@ from app.features.auth.schemas import (
     MessageOut,
     RegisterInput,
     RegisterOut,
+    ResendOut,
     ResetPasswordInput,
     SessionOut,
     UpdatePasswordInput,
@@ -136,16 +137,19 @@ def verify_email(
     return SessionOut(user=users_service.to_account(current.user, is_admin=is_admin))
 
 
-@router.post("/verification-notification", response_model=MessageOut)
+@router.post("/verification-notification", response_model=ResendOut)
 def resend_verification(
     current: CurrentUser = Depends(require_user),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     mailer: Mailer = Depends(get_mailer),
     now: datetime = Depends(get_now),
-) -> MessageOut:
-    service.resend_verification(db, current.user, mailer=mailer, settings=settings, now=now)
-    return MessageOut(message="確認メールを再送しました。")
+) -> ResendOut:
+    already_verified = service.resend_verification(
+        db, current.user, mailer=mailer, settings=settings, now=now
+    )
+    message = service.ALREADY_VERIFIED if already_verified else service.RESENT
+    return ResendOut(message=message, already_verified=already_verified)
 
 
 @router.post("/forgot-password", response_model=MessageOut)

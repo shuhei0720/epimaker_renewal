@@ -17,7 +17,7 @@ os.environ.update(
         "VERCEL_ENV": "",
         "VERCEL": "",
         "APP_URL": "http://testserver",
-        "SECRET_KEY": "test-secret-key-test-secret-key-0123",
+        "SECRET_KEY": "",  # 開発用の鍵が使われる
         "BCRYPT_ROUNDS": "4",
         "FRONTEND_DIST": "",
         "SMTP_HOST": "smtp.test.invalid",

@@ -12,11 +12,6 @@ def can_view(actor: Actor, *, owner_id: int | None, is_public: bool) -> bool:
     return is_public or _is_owner(actor, owner_id) or actor.is_admin
 
 
-def can_list(actor: Actor, *, owner_id: int | None, is_public: bool) -> bool:
-    """一覧に並べてよいか。管理者にも他人の非公開は並べない。"""
-    return is_public or _is_owner(actor, owner_id)
-
-
 def can_edit(actor: Actor, *, owner_id: int | None) -> bool:
     return _is_owner(actor, owner_id)
 

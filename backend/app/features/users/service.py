@@ -73,6 +73,7 @@ def to_account(user: User, *, is_admin: bool) -> AccountOut:
         is_activated=is_activated(user),
         email_verified=user.email_verified_at is not None,
         has_password=not policy.is_sns_only(password_hash=user.password_hash),
+        can_change_email=policy.can_change_email(password_hash=user.password_hash),
     )
 
 
@@ -183,7 +184,7 @@ def update_profile(
         if not policy.can_change_email(password_hash=user.password_hash):
             raise field_error("email", EMAIL_LOCKED)
         verify_current_password(db, user, data.current_password, now=now)
-        _ensure_email_is_free(db, data.email, except_user_id=user.id)
+        # 登録済みのアドレスを当てた回も数える（登録の有無を調べ続けられないようにする）
         change = rate_limit.hit(
             db,
             action="email_change",
@@ -194,6 +195,7 @@ def update_profile(
         )
         if not change.allowed:
             raise rate_limited(retry_after=change.retry_after)
+        _ensure_email_is_free(db, data.email, except_user_id=user.id)
 
     user.name = data.name
     user.bio = data.bio
@@ -205,6 +207,14 @@ def update_profile(
     return _finish_update(mailer, settings, previous_email, email_changed=email_changed)
 
 
+def lock(db: Session, user: User) -> User:
+    """会員の行をロックして最新の状態にする（確認してから書く処理の前に呼ぶ）。"""
+    locked = repository.get_for_update(db, user.id)
+    if locked is None:
+        raise not_found()
+    return locked
+
+
 def mark_email_verified(user: User, *, now: datetime) -> None:
     if user.email_verified_at is None:
         user.email_verified_at = now
@@ -213,11 +223,12 @@ def mark_email_verified(user: User, *, now: datetime) -> None:
 def set_password(user: User, password_hash: str) -> None:
     """パスワードを変えたら、それまでのログイン状態はすべて無効にする。"""
     user.password_hash = password_hash
-    user.session_version += 1
+    bump_session_version(user)
 
 
 def bump_session_version(user: User) -> None:
-    user.session_version += 1
+    """DB側で加算する（読んだ値に足すと、同時に来た失効の片方が失われる）。"""
+    user.session_version = User.session_version + 1
 
 
 def clear_provider_ids(user: User) -> None:
@@ -359,10 +370,15 @@ def _ensure_email_is_free(db: Session, email: str | None, *, except_user_id: int
 
 
 def _change_email(db: Session, user: User, email: str | None) -> None:
-    """メールアドレスを変えたら未確認に戻し、それまでのログイン状態を無効にする。"""
-    user.email = email
-    user.email_verified_at = None
-    user.session_version += 1
+    """メールアドレスを変えたら未確認に戻し、それまでのログイン状態を無効にする。
+
+    行をロックして読み直してから書く。読み込み済みの古い値のまま書くと、同時に来た
+    「確認の完了」と入れ違いになり、新しいアドレスが確認済みとして残ってしまう。
+    """
+    locked = lock(db, user)
+    locked.email = email
+    locked.email_verified_at = None
+    bump_session_version(locked)
 
 
 def _commit_unique(db: Session) -> None:

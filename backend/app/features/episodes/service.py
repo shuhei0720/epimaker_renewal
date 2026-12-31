@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import Select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.features.episodes import policy, repository
@@ -12,6 +13,7 @@ from app.features.episodes.models import Episode
 from app.features.episodes.schemas import EpisodeCreateInput, EpisodeInput
 from app.lib.actor import Actor
 from app.lib.errors import forbidden, not_found
+from app.lib.logging import log_warn
 from app.lib.pagination import page_window
 
 PER_PAGE = 10
@@ -73,8 +75,13 @@ def set_visibility(db: Session, actor: Actor, episode_id: int, *, is_public: boo
 
 def like(db: Session, actor: Actor, episode_id: int) -> LikeStat:
     episode = get_viewable(db, episode_id, actor)
-    repository.add_like(db, episode_id=episode.id, user_id=actor.id)
-    db.commit()
+    try:
+        repository.add_like(db, episode_id=episode.id, user_id=actor.id)
+        db.commit()
+    except IntegrityError:
+        # 確かめた直後にエピソードが削除された
+        db.rollback()
+        raise not_found() from None
     return like_stats(db, [episode.id], actor.id)[episode.id]
 
 
@@ -151,7 +158,15 @@ def like_stats(db: Session, episode_ids: Sequence[int], viewer_id: int) -> dict[
 
 
 def list_for_sitemap(db: Session) -> Sequence[tuple[int, datetime]]:
-    return repository.list_public_for_sitemap(db, limit=SITEMAP_LIMIT)
+    """公開エピソードを新しい順に、上限件数まで返す。
+
+    上限は、ホスティングの応答サイズの制限に収めるためのもの。超えた分は載らないので、
+    気づけるように警告を記録する（そのときはサイトマップの分割を検討する）。
+    """
+    rows = repository.list_public_for_sitemap(db, limit=SITEMAP_LIMIT + 1)
+    if len(rows) > SITEMAP_LIMIT:
+        log_warn("sitemap.truncated", limit=SITEMAP_LIMIT)
+    return rows[:SITEMAP_LIMIT]
 
 
 def _listable(viewer: Actor, *, public_only: bool):  # noqa: ANN202

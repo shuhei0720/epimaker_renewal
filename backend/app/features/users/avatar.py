@@ -5,7 +5,8 @@ import io
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_AVATAR_BYTES = 1_048_576
-MAX_PIXELS = 40_000_000
+# 小さなファイルでも展開すると巨大になる画像があるので、画素数でも上限を設ける
+MAX_PIXELS = 16_000_000
 MAX_SIDE = 512
 ALLOWED_FORMATS = ("JPEG", "PNG", "GIF", "WEBP")
 

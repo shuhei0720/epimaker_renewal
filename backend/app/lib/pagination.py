@@ -1,6 +1,16 @@
 """一覧のページ分け。"""
 
+from typing import Annotated
+
+from fastapi import Path, Query
 from pydantic import BaseModel
+
+# これより先は DB の扱える範囲を超えうるので、入口で断る（500 にしない）
+MAX_PAGE = 1_000_000
+MAX_ID = 2**63 - 1
+
+PageNumber = Annotated[int, Query(ge=1, le=MAX_PAGE)]
+RecordId = Annotated[int, Path(le=MAX_ID)]
 
 
 def page_window(*, page: int, per_page: int) -> tuple[int, int]:

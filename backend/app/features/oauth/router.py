@@ -17,7 +17,7 @@ from app.lib.clock import get_now
 from app.lib.config import Settings, get_settings
 from app.lib.db import get_db
 from app.lib.errors import not_found
-from app.lib.logging import log_warn
+from app.lib.logging import log_error, log_warn
 
 router = APIRouter(prefix="/api/auth", tags=["oauth"])
 
@@ -82,6 +82,10 @@ def handle_callback(
         )
     except service.OAuthFailed as failure:
         return _failure(found, settings, failure.reason)
+    except Exception as error:  # noqa: BLE001 - ブラウザが直接開くURLなので JSON のエラーを見せない
+        db.rollback()
+        log_error("oauth.unexpected_failure", err=error, provider=found.name)
+        return _failure(found, settings, "unexpected")
     response = RedirectResponse(f"{settings.app_origin}{AFTER_LOGIN_PATH}", status_code=302)
     clear_state_cookie(response, settings)
     # 旧サイトと同じく「ログイン状態を保持する」なしの扱いにする

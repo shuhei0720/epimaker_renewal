@@ -168,6 +168,18 @@ def test_ページ番号が1未満なら422で最終ページの先は空(client
     assert beyond.json()["items"] == [] and beyond.json()["total"] == 1
 
 
+def test_極端に大きいページ番号やIDでも500にならない(client: TestClient, db: Session) -> None:
+    login_as(client, make_user(db))
+
+    huge_page = client.get("/api/episodes", params={"page": 10**18})
+    huge_id = client.get(f"/api/episodes/{10**19}")
+    huge_comments = client.get(f"/api/episodes/{10**19}/comments")
+    huge_user = client.get(f"/api/users/{10**19}")
+
+    assert huge_page.status_code == 422
+    assert [huge_id.status_code, huge_comments.status_code, huge_user.status_code] == [422] * 3
+
+
 def test_カードには作成者といいねとコメント数が付く(client: TestClient, db: Session) -> None:
     author = make_user(db, name="作者さん")
     episode = make_episode(db, user=author, body="あ" * 200)

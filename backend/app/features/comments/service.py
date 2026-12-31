@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import Select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.features.comments import policy, repository
@@ -28,8 +29,13 @@ def list_for_episode(
 def create(db: Session, author: Actor, episode_id: int, data: CommentInput) -> Comment:
     episode = episodes_service.get_viewable(db, episode_id, author)
     comment = Comment(episode_id=episode.id, user_id=author.id, body=data.body)
-    repository.add(db, comment)
-    db.commit()
+    try:
+        repository.add(db, comment)
+        db.commit()
+    except IntegrityError:
+        # 確かめた直後にエピソードが削除された
+        db.rollback()
+        raise not_found() from None
     return comment
 
 

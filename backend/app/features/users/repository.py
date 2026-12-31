@@ -16,7 +16,18 @@ def get(db: Session, user_id: int) -> User | None:
 
 
 def get_for_update(db: Session, user_id: int) -> User | None:
-    return db.scalars(select(User).where(User.id == user_id).with_for_update()).first()
+    """行をロックし、読み込み済みの値も最新に置き換える。
+
+    セッションは確定後も値を読み直さない設定なので、確認してから書くまでの間に
+    他のリクエストが変えた値を見落とさないために使う。ロックは次の確定まで続く。
+    """
+    statement = (
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return db.scalars(statement).first()
 
 
 def get_by_email(db: Session, email: str) -> User | None:

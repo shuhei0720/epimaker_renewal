@@ -1,18 +1,26 @@
-"""入力文字列の正規化（前後の空白の除去、空→未入力）。"""
+"""入力文字列の正規化（改行をそろえる、前後の空白の除去、空→未入力）。"""
 
 from typing import Annotated, Any
 
 from pydantic import BeforeValidator, Field
 
 
+def normalize_text(value: str) -> str:
+    """長さを数える前にそろえる。
+
+    - 改行は LF にする（ブラウザはフォーム送信時に CRLF にするので、そのままだと改行が2文字になる）
+    - NUL 文字は取り除く（PostgreSQL の文字列は NUL を持てない）
+    """
+    return value.replace("\x00", "").replace("\r\n", "\n").replace("\r", "\n").strip()
+
+
 def strip_text(value: object) -> object:
-    return value.strip() if isinstance(value, str) else value
+    return normalize_text(value) if isinstance(value, str) else value
 
 
 def blank_to_none(value: object) -> object:
     if isinstance(value, str):
-        stripped = value.strip()
-        return stripped or None
+        return normalize_text(value) or None
     return value
 
 

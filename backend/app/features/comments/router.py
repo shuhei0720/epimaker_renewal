@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends
 from sqlalchemy.orm import Session
 
 from app.features.auth.dependencies import CurrentUser, require_activated
@@ -15,7 +15,7 @@ from app.features.users import service as users_service
 from app.features.users.schemas import CommentAuthorOut
 from app.lib.actor import Actor
 from app.lib.db import get_db
-from app.lib.pagination import Page
+from app.lib.pagination import Page, PageNumber, RecordId
 from app.lib.validation import parse_input
 
 router = APIRouter(prefix="/api", tags=["comments"])
@@ -47,8 +47,8 @@ def _to_out(db: Session, comments: Sequence[Comment], viewer: Actor) -> list[Com
 
 @router.get("/episodes/{episode_id}/comments", response_model=Page[CommentOut])
 def list_comments(
-    episode_id: int,
-    page: Annotated[int, Query(ge=1)] = 1,
+    episode_id: RecordId,
+    page: PageNumber = 1,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
 ) -> Page[CommentOut]:
@@ -59,7 +59,7 @@ def list_comments(
 
 @router.post("/episodes/{episode_id}/comments", status_code=201, response_model=CommentOut)
 def create_comment(
-    episode_id: int,
+    episode_id: RecordId,
     payload: Annotated[dict[str, Any], Body()],
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
@@ -71,7 +71,7 @@ def create_comment(
 
 @router.delete("/comments/{comment_id}", response_model=MessageOut)
 def delete_comment(
-    comment_id: int,
+    comment_id: RecordId,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
 ) -> MessageOut:

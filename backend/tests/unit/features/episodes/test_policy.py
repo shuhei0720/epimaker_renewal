@@ -1,7 +1,6 @@
 from app.features.episodes.policy import (
     can_delete,
     can_edit,
-    can_list,
     can_share,
     can_toggle_visibility,
     can_view,
@@ -27,13 +26,6 @@ def test_非公開エピソードは作成者と管理者だけが見られる()
 def test_作成者が削除済みの非公開エピソードは管理者だけが見られる() -> None:
     assert can_view(OTHER, owner_id=None, is_public=False) is False
     assert can_view(ADMIN, owner_id=None, is_public=False) is True
-
-
-def test_一覧に並べるのは公開か自分のものだけで管理者も例外ではない() -> None:
-    assert can_list(OTHER, owner_id=1, is_public=True) is True
-    assert can_list(OWNER, owner_id=1, is_public=False) is True
-    assert can_list(OTHER, owner_id=1, is_public=False) is False
-    assert can_list(ADMIN, owner_id=1, is_public=False) is False
 
 
 def test_編集と公開切り替えと共有は作成者だけ() -> None:

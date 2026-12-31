@@ -292,6 +292,42 @@ def test_確認メールの再送は1日20回まで(
     assert client.post("/api/auth/verification-notification").status_code == 429
 
 
+def test_確認済みの会員が再送を求めたら_送らずに確認済みと伝える(
+    client: TestClient, db: Session, mailer: RecordingMailer
+) -> None:
+    """別のタブで確認を済ませたあとに押した場合。画面はこの応答で先へ進める。"""
+    login_as(client, make_user(db, verified=True))
+
+    response = client.post("/api/auth/verification-notification")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "message": "メールアドレスは確認済みです。",
+        "already_verified": True,
+    }
+    assert mailer.sent == []
+
+
+def test_再送すると確認済みではないと伝える(client: TestClient, db: Session) -> None:
+    login_as(client, make_user(db, verified=False))
+
+    response = client.post("/api/auth/verification-notification")
+
+    assert response.json() == {"message": "確認メールを再送しました。", "already_verified": False}
+
+
+def test_メールアドレスのない会員は再送できない(
+    client: TestClient, db: Session, mailer: RecordingMailer
+) -> None:
+    login_as(client, make_user(db, email=None, password=None, verified=False, line_id="line-1"))
+
+    response = client.post("/api/auth/verification-notification")
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == {"email": ["メールアドレスが登録されていません。"]}
+    assert mailer.sent == []
+
+
 def test_確認メールの再送に失敗したら502(
     client: TestClient, db: Session, mailer: RecordingMailer
 ) -> None:

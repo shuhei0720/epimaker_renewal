@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, Depends, Query
+from fastapi import APIRouter, Body, Depends
 from sqlalchemy.orm import Session
 
 from app.features.auth.dependencies import CurrentUser, require_activated
@@ -18,13 +18,12 @@ from app.features.episodes.schemas import (
     VisibilityInput,
 )
 from app.lib.db import get_db
-from app.lib.pagination import Page
+from app.lib.pagination import Page, PageNumber, RecordId
 from app.lib.validation import parse_input
 
 router = APIRouter(prefix="/api/episodes", tags=["episodes"])
 
 JsonBody = Annotated[dict[str, Any], Body()]
-PageNumber = Annotated[int, Query(ge=1)]
 CardPage = Page[EpisodeCard]
 
 
@@ -102,7 +101,7 @@ def create(
 
 @router.get("/{episode_id}", response_model=EpisodeDetail)
 def show(
-    episode_id: int,
+    episode_id: RecordId,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
 ) -> EpisodeDetail:
@@ -112,7 +111,7 @@ def show(
 
 @router.patch("/{episode_id}", response_model=EpisodeDetail)
 def update(
-    episode_id: int,
+    episode_id: RecordId,
     payload: JsonBody,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
@@ -124,7 +123,7 @@ def update(
 
 @router.delete("/{episode_id}", response_model=MessageOut)
 def delete(
-    episode_id: int,
+    episode_id: RecordId,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
 ) -> MessageOut:
@@ -134,7 +133,7 @@ def delete(
 
 @router.put("/{episode_id}/visibility", response_model=EpisodeDetail)
 def set_visibility(
-    episode_id: int,
+    episode_id: RecordId,
     payload: JsonBody,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
@@ -146,7 +145,7 @@ def set_visibility(
 
 @router.put("/{episode_id}/like", response_model=LikeOut)
 def like(
-    episode_id: int,
+    episode_id: RecordId,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
 ) -> LikeOut:
@@ -156,7 +155,7 @@ def like(
 
 @router.delete("/{episode_id}/like", response_model=LikeOut)
 def unlike(
-    episode_id: int,
+    episode_id: RecordId,
     current: CurrentUser = Depends(require_activated),
     db: Session = Depends(get_db),
 ) -> LikeOut:

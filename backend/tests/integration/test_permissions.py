@@ -122,6 +122,8 @@ def test_権限の一覧表どおりに許可と拒否が決まる(
 
     expected = EXPECTED[level][who]
     if expected is None:
+        # 許可されているはず：認証・認可で断られず、処理が落ちてもいない
         assert response.status_code not in (401, 403), response.text
+        assert response.status_code < 500, response.text
     else:
         assert (response.status_code, response.json()["code"]) == expected
