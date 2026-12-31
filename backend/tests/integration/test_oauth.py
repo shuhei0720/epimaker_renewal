@@ -557,6 +557,9 @@ def test_行き先のクエリは_元のままの形で引き継ぐ(
         "/login?error=google",
         "/register",
         "/" + "a" * 2000,
+        "/" + "\x7f" * 500,
+        "/api/auth/line/redirect",
+        "/./api/profile",
     ],
 )
 def test_サイトの外やログイン画面を指す行き先は_みんなの投稿に置き換える(
@@ -619,3 +622,29 @@ def test_いちばん長い行き先でも_Cookieは4KBに収まり_往復でき
     finished = finish(client, "line", code="code-1", state=query["state"])
     assert urlsplit(finished.headers["location"]).path == quote(next_path)
     assert me(client) is not None
+
+
+def test_stateが合わずに戻るときも_行き先を持ち帰る(
+    client: TestClient, providers: FakeProviders
+) -> None:
+    start(client, "google", "/episode/12")
+
+    response = finish(client, "google", code="code-1", state="someone-elses-state")
+
+    assert response.headers["location"] == f"{ORIGIN}/login?error=google&next=%2Fepisode%2F12"
+    assert me(client) is None
+
+
+def test_想定外の失敗で戻るときも_行き先を持ち帰る(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, query = start(client, "google", "/episode/12")
+
+    def explode(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("database is down")
+
+    monkeypatch.setattr(oauth_service, "complete", explode)
+    response = finish(client, "google", code="code-1", state=query["state"])
+
+    assert response.headers["location"] == f"{ORIGIN}/login?error=google&next=%2Fepisode%2F12"
+    assert me(client) is None

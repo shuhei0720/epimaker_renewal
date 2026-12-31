@@ -8,16 +8,36 @@ SNSから戻ったあとは、ブラウザがこの値のページを直接開�
 import re
 
 HOME_PATH = "/episode"
-# 行き先は署名付きの Cookie に入れて持ち回る。Cookie は 4KB までなので、長さを絞る
-# （日本語などは Cookie の中で1文字が最大6バイトにふくらむ。512バイトなら最悪でも収まる）
+# 行き先は署名付きの Cookie に入れて持ち回る。Cookie は 4KB までなので、長さを絞る。
+# ASCII 以外の文字は Cookie の中でふくらむ（UTF-8 で2バイトの文字が6バイトになるのが最悪で、3倍）。
+# 512バイトなら、最悪でも Cookie 全体で約2.6KB に収まる
 MAX_BYTES = 512
 # ログイン済みでは開けない画面。行き先にすると、ログインした直後にまた別の画面へ移されてしまう
 GUEST_ONLY_PAGES = ("/login", "/register", "/forgot-password", "/reset-password")
 
 
 def _is_unsafe_character(character: str) -> bool:
-    """バックスラッシュと制御文字（改行・タブなど）。"""
-    return character == "\\" or ord(character) < 0x20
+    """バックスラッシュと制御文字（改行・タブ・DEL など）。
+
+    DEL は1バイトなのに Cookie の中で6バイトにふくらむので、上の長さの見積もりからも外れる。
+    """
+    code = ord(character)
+    return character == "\\" or code < 0x20 or code == 0x7F
+
+
+def _is_page_path(path: str) -> bool:
+    """画面のパスとして受け付けるか。"""
+    # 「%」つきの書き方（%2e・%61 など）は、ブラウザやサーバーが別のパスに読み替えうる。
+    # このサイトの画面のパスには使っていないので、まとめて受け付けない（クエリの「%」は構わない）
+    if "%" in path:
+        return False
+    # 「.」「..」の区切りは、ブラウザが取り除いて別のパスにする
+    if any(segment in (".", "..") for segment in path.split("/")):
+        return False
+    # API は画面ではない。行き先にすると、別のSNSの認可を続けて始めさせたり、
+    # JSON を見せたりできてしまう
+    lowered = path.lower()
+    return lowered != "/api" and not lowered.startswith("/api/")
 
 
 def safe_next_path(value: str | None) -> str:
@@ -27,6 +47,8 @@ def safe_next_path(value: str | None) -> str:
     if value[1:2] == "/" or any(_is_unsafe_character(character) for character in value):
         return HOME_PATH
     path = re.split(r"[?#]", value, maxsplit=1)[0]
+    if not _is_page_path(path):
+        return HOME_PATH
     if any(path == page or path.startswith(f"{page}/") for page in GUEST_ONLY_PAGES):
         return HOME_PATH
     return value

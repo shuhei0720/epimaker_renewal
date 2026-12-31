@@ -5,6 +5,9 @@ describe("ログイン後の戻り先", () => {
   it("サイト内のパスは通す", () => {
     expect(safeNext("/episode/show/1")).toBe("/episode/show/1");
     expect(safeNext("/ranking?page=2")).toBe("/ranking?page=2");
+    expect(safeNext("/episode?q=100%25&from=/api/x")).toBe("/episode?q=100%25&from=/api/x");
+    expect(safeNext("/episode/v1.2")).toBe("/episode/v1.2");
+    expect(safeNext("/apiary")).toBe("/apiary");
   });
 
   it("外部へ出られる形と空は、みんなの投稿にする", () => {
@@ -17,9 +20,30 @@ describe("ログイン後の戻り先", () => {
       "episode",
       " /episode",
       "/\tevil",
+      "/episode\x7f",
       "",
       null,
       undefined,
+    ]) {
+      expect(safeNext(value)).toBe("/episode");
+    }
+  });
+
+  it("API のURLは行き先にしない", () => {
+    for (const value of ["/api", "/api/auth/line/redirect", "/API/profile", "/api?x=1"]) {
+      expect(safeNext(value)).toBe("/episode");
+    }
+  });
+
+  it("ブラウザやサーバーが別のパスに読み替える書き方は受け付けない", () => {
+    for (const value of [
+      "/./api/auth/line/redirect",
+      "/episode/../api/profile",
+      "/episode/..",
+      "/%2e/api/profile",
+      "/%2E%2e/api/profile",
+      "/%61pi/auth/line/redirect",
+      "/episode/%31",
     ]) {
       expect(safeNext(value)).toBe("/episode");
     }

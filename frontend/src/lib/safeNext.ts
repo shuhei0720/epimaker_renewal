@@ -5,9 +5,22 @@
 export const HOME_PATH = "/episode";
 const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
 
-// バックスラッシュと制御文字（改行・タブなど）
+// バックスラッシュと制御文字（改行・タブ・DEL など）
 function isUnsafeCharacter(character: string): boolean {
-  return character === "\\" || character.charCodeAt(0) < 0x20;
+  const code = character.charCodeAt(0);
+  return character === "\\" || code < 0x20 || code === 0x7f;
+}
+
+// 画面のパスとして受け付けるか
+function isPagePath(path: string): boolean {
+  // 「%」つきの書き方（%2e・%61 など）は、ブラウザやサーバーが別のパスに読み替えうる。
+  // このサイトの画面のパスには使っていないので、まとめて受け付けない（クエリの「%」は構わない）
+  if (path.includes("%")) return false;
+  // 「.」「..」の区切りは、ブラウザが取り除いて別のパスにする
+  if (path.split("/").some((segment) => segment === "." || segment === "..")) return false;
+  // API は画面ではない
+  const lowered = path.toLowerCase();
+  return lowered !== "/api" && !lowered.startsWith("/api/");
 }
 
 export function safeNext(value: string | null | undefined): string {
@@ -15,6 +28,7 @@ export function safeNext(value: string | null | undefined): string {
   // 「//host」や「/\host」は、ブラウザが別サイトとして解釈しうる。制御文字も受け付けない
   if (/^\/[/\\]/.test(value) || [...value].some(isUnsafeCharacter)) return HOME_PATH;
   const path = value.split(/[?#]/)[0] ?? "";
+  if (!isPagePath(path)) return HOME_PATH;
   if (AUTH_PAGES.some((page) => path === page || path.startsWith(`${page}/`))) return HOME_PATH;
   return value;
 }
