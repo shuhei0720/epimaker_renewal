@@ -32,8 +32,10 @@ def callback_url(settings: Settings, provider: Provider) -> str:
     return f"{settings.app_origin}/api/auth/{provider.name}/callback"
 
 
-def begin(provider: Provider, settings: Settings, *, now: datetime) -> tuple[str, str]:
-    """認可画面のURLと、Cookie に入れる値を返す。"""
+def begin(
+    provider: Provider, settings: Settings, *, next_path: str, now: datetime
+) -> tuple[str, str]:
+    """認可画面のURLと、Cookie に入れる値を返す。next_path は検証済みのサイト内のパス。"""
     if not provider.is_configured(settings):
         raise OAuthFailed("not_configured")
     saved = SavedState(
@@ -41,6 +43,7 @@ def begin(provider: Provider, settings: Settings, *, now: datetime) -> tuple[str
         state=secrets.token_urlsafe(32),
         verifier=pkce.new_verifier(),
         nonce=secrets.token_urlsafe(32),
+        next_path=next_path,
     )
     request = AuthRequest(
         redirect_uri=callback_url(settings, provider),

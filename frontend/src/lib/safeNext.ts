@@ -1,4 +1,6 @@
 // ログイン後・メール確認後の戻り先。サイト内のパスだけを受け付ける（外部サイトへ飛ばされないように）。
+// SNSログインの戻り先はサーバーが同じ判定をしている（backend/app/features/oauth/next_path.py）。
+// 片方を変えたら、もう片方も変えること。
 
 export const HOME_PATH = "/episode";
 const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from fastapi import Response
 
+from app.features.oauth.next_path import HOME_PATH, safe_next_path
 from app.lib.config import Settings
 from app.lib.signed_tokens import issue_token, read_token
 
@@ -20,6 +21,8 @@ class SavedState:
     state: str
     verifier: str
     nonce: str
+    # ログインに成功したあとで開くページ（サイト内のパス）
+    next_path: str = HOME_PATH
 
 
 def issue_state(settings: Settings, saved: SavedState, *, now: datetime) -> str:
@@ -38,9 +41,15 @@ def read_state(settings: Settings, token: str | None, *, now: datetime) -> Saved
             state=str(claims["state"]),
             verifier=str(claims["verifier"]),
             nonce=str(claims["nonce"]),
+            # 署名があるので改ざんはされないが、開く直前にもう一度確かめる
+            next_path=safe_next_path(_text_or_none(claims.get("next_path"))),
         )
     except KeyError:
         return None
+
+
+def _text_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) else None
 
 
 def set_state_cookie(response: Response, settings: Settings, token: str) -> None:

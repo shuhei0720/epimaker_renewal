@@ -1,4 +1,7 @@
-type Props = { action: "ログイン" | "登録" };
+import { socialLoginHref } from "./socialLoginHref.ts";
+
+// next: ログイン後に開くページ（ログイン画面・登録画面の URL の next）
+type Props = { action: "ログイン" | "登録"; next: string | null };
 
 const PROVIDERS = [
   { id: "google", name: "Google", icon: "/img/google.png", tone: "bg-gray-600 hover:bg-gray-700" },
@@ -11,13 +14,13 @@ export const PROVIDER_NAMES: Record<string, string> = Object.fromEntries(
 );
 
 // SNSログイン（AUTH-07）。認可画面へはページごと移動する
-export function SocialButtons({ action }: Props) {
+export function SocialButtons({ action, next }: Props) {
   return (
     <div className="space-y-3">
       {PROVIDERS.map((provider) => (
         <a
           key={provider.id}
-          href={`/api/auth/${provider.id}/redirect`}
+          href={socialLoginHref(provider.id, next)}
           className={`flex w-full items-center justify-center rounded-full px-4 py-2 font-bold text-white transition ${provider.tone}`}
         >
           <img src={provider.icon} alt="" className="mr-2 h-6 w-6" />

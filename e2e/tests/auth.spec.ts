@@ -392,6 +392,54 @@ for (const [path, action] of [
   });
 }
 
+test("開こうとしていたページがあれば、SNSボタンがその行き先を預ける（AUTH-08）", async ({ page }) => {
+  await page.goto("/profile");
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
+  for (const [name, id] of [
+    ["Google", "google"],
+    ["LINE", "line"],
+    ["X", "x"],
+  ] as const) {
+    await expect(page.getByRole("link", { name: `${name}アカウントでログイン` })).toHaveAttribute(
+      "href",
+      `/api/auth/${id}/redirect?next=%2Fprofile`,
+    );
+  }
+
+  await page.goto("/register?next=%2Fepisode%3Fpage%3D2");
+  await expect(page.getByRole("link", { name: "LINEアカウントで登録" })).toHaveAttribute(
+    "href",
+    "/api/auth/line/redirect?next=%2Fepisode%3Fpage%3D2",
+  );
+
+  // サイトの外を指す行き先は預けない
+  await page.goto("/login?next=https%3A%2F%2Fevil.example%2F");
+  await expect(page.getByRole("link", { name: "Googleアカウントでログイン" })).toHaveAttribute(
+    "href",
+    "/api/auth/google/redirect",
+  );
+});
+
+test("SNSログインに失敗して戻っても、開こうとしていたページへログイン後に着く（AUTH-08）", async ({ page }) => {
+  await page.goto("/profile");
+  await expect(page).toHaveURL(/\/login\?next=%2Fprofile$/);
+
+  // この検証環境にはSNSの設定が無いので、押すと失敗としてログイン画面へ戻ってくる
+  await page.getByRole("link", { name: "Googleアカウントでログイン" }).click();
+  await expect(page.getByText("Googleでのログインに失敗しました。もう一度お試しください。")).toBeVisible();
+  await expect(page).toHaveURL(/\/login\?error=google&next=%2Fprofile$/);
+  await expect(page.getByRole("link", { name: "Googleアカウントでログイン" })).toHaveAttribute(
+    "href",
+    "/api/auth/google/redirect?next=%2Fprofile",
+  );
+
+  await page.getByLabel("メールアドレス").fill(user("alice").email);
+  await page.getByLabel("パスワード", { exact: true }).fill(seed().password);
+  await page.getByRole("button", { name: "ログイン", exact: true }).click();
+  await expect(heading(page, "アカウント")).toBeVisible();
+  await expect(page).toHaveURL(/\/profile$/);
+});
+
 test("SNSログインに失敗して戻ると、SNS名つきの文言が出る（AUTH-07）", async ({ page }) => {
   await page.goto("/login?error=line");
   await expect(page.getByText("LINEでのログインに失敗しました。もう一度お試しください。")).toBeVisible();

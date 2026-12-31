@@ -28,7 +28,7 @@ export function LoginPage() {
       {failedProvider ? (
         <FormError message={`${failedProvider}でのログインに失敗しました。もう一度お試しください。`} />
       ) : null}
-      <SocialButtons action="ログイン" />
+      <SocialButtons action="ログイン" next={next} />
       <hr className="my-6 border-slate-200" />
       <form
         noValidate

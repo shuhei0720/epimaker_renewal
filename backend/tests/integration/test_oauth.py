@@ -2,7 +2,7 @@
 
 import base64
 from collections.abc import Iterator
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import httpx
 import pytest
@@ -87,8 +87,11 @@ def providers(app: FastAPI) -> FakeProviders:
     return fake
 
 
-def start(client: TestClient, provider: str) -> tuple[httpx.Response, dict[str, str]]:
-    response = client.get(f"/api/auth/{provider}/redirect", follow_redirects=False)
+def start(
+    client: TestClient, provider: str, next_path: str | None = None
+) -> tuple[httpx.Response, dict[str, str]]:
+    params = {} if next_path is None else {"next": next_path}
+    response = client.get(f"/api/auth/{provider}/redirect", params=params, follow_redirects=False)
     query = parse_qs(urlsplit(response.headers["location"]).query)
     return response, {key: values[0] for key, values in query.items()}
 
@@ -97,10 +100,12 @@ def finish(client: TestClient, provider: str, **params: str) -> httpx.Response:
     return client.get(f"/api/auth/{provider}/callback", params=params, follow_redirects=False)
 
 
-def sign_in(client: TestClient, providers: FakeProviders, provider: str) -> httpx.Response:
+def sign_in(
+    client: TestClient, providers: FakeProviders, provider: str, next_path: str | None = None
+) -> httpx.Response:
     """認可画面への移動から戻りまでを通しで行う。"""
     client.cookies.delete(SESSION_COOKIE)
-    _, query = start(client, provider)
+    _, query = start(client, provider, next_path)
     providers.expected_nonce = query.get("nonce")
     return finish(client, provider, code="code-1", state=query["state"])
 
@@ -521,3 +526,96 @@ def test_名前が空なら既定の名前で会員を作る(
     providers.x = {"id": "x-300", "name": "   "}
     sign_in(client, providers, "x")
     assert me(client)["name"] == "Xユーザー"
+
+
+@pytest.mark.parametrize("provider", ["google", "line", "x"])
+def test_開こうとしていたページを渡すと_ログイン後にそのページへ移る(
+    client: TestClient, providers: FakeProviders, provider: str
+) -> None:
+    """共有されたURLから来た人が、SNSでログインしても目的のページを見失わないこと（AUTH-08）。"""
+    response = sign_in(client, providers, provider, "/episode/12")
+
+    assert response.status_code == 302
+    assert response.headers["location"] == f"{ORIGIN}/episode/12"
+    assert me(client) is not None
+
+
+def test_行き先のクエリは_元のままの形で引き継ぐ(
+    client: TestClient, providers: FakeProviders
+) -> None:
+    response = sign_in(client, providers, "google", "/episode?page=2&q=%E7%8C%AB")
+
+    assert response.headers["location"] == f"{ORIGIN}/episode?page=2&q=%E7%8C%AB"
+
+
+@pytest.mark.parametrize(
+    "next_path",
+    [
+        "https://evil.example/",
+        "//evil.example/",
+        "/\\evil.example/",
+        "/login?error=google",
+        "/register",
+        "/" + "a" * 2000,
+    ],
+)
+def test_サイトの外やログイン画面を指す行き先は_みんなの投稿に置き換える(
+    client: TestClient, providers: FakeProviders, next_path: str
+) -> None:
+    response = sign_in(client, providers, "google", next_path)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == f"{ORIGIN}/episode"
+    assert me(client) is not None
+
+
+def test_失敗して戻るときも_行き先を持ち帰る(client: TestClient, providers: FakeProviders) -> None:
+    """もう一度ログインし直したときに、開こうとしていたページへ戻れること。"""
+    _, query = start(client, "line", "/episode/12?from=share")
+
+    response = finish(client, "line", error="access_denied", state=query["state"])
+
+    assert response.status_code == 302
+    assert response.headers["location"] == (
+        f"{ORIGIN}/login?error=line&next=%2Fepisode%2F12%3Ffrom%3Dshare"
+    )
+    assert me(client) is None
+
+
+def test_設定されていないSNSで失敗するときも_行き先を持ち帰る(
+    app: FastAPI, client: TestClient
+) -> None:
+    with_settings(app, google_client_id="")
+
+    response = client.get(
+        "/api/auth/google/redirect", params={"next": "/episode/12"}, follow_redirects=False
+    )
+
+    assert response.headers["location"] == f"{ORIGIN}/login?error=google&next=%2Fepisode%2F12"
+
+
+def test_ほかのSNSで始めた行き先は_失敗して戻るときに引き継がない(
+    client: TestClient, providers: FakeProviders
+) -> None:
+    _, query = start(client, "google", "/episode/12")
+
+    response = finish(client, "line", code="code-1", state=query["state"])
+
+    assert response.headers["location"] == f"{ORIGIN}/login?error=line"
+
+
+@pytest.mark.parametrize("next_path", ["/" + "a" * 511, "/" + "é" * 255, "/" + "猫" * 170])
+def test_いちばん長い行き先でも_Cookieは4KBに収まり_往復できる(
+    client: TestClient, providers: FakeProviders, next_path: str
+) -> None:
+    """Cookie が大きすぎるとブラウザが捨ててしまい、ログインそのものが失敗する。"""
+    response, query = start(client, "line", next_path)
+    cookie = next(
+        c for c in response.headers.get_list("set-cookie") if c.startswith(f"{STATE_COOKIE}=")
+    )
+    assert len(cookie.encode()) < 4096
+
+    providers.expected_nonce = query.get("nonce")
+    finished = finish(client, "line", code="code-1", state=query["state"])
+    assert urlsplit(finished.headers["location"]).path == quote(next_path)
+    assert me(client) is not None
