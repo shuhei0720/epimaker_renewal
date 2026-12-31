@@ -1,8 +1,10 @@
-"""Claude API との通信の境界。ここ以外から Claude を呼ばない。"""
+"""Claude API との通信の境界。ここ以外から Claude を呼ばない。
+
+SDK（anthropic）は読み込みに1秒ほどかかるので、ファイルの先頭では読み込まない。
+AI生成を使わないアクセスまで、休止からの起動が遅くなるのを避ける。
+"""
 
 from typing import Protocol
-
-import anthropic
 
 from app.features.ai.prompt import SYSTEM_PROMPT
 from app.lib.config import Settings
@@ -43,8 +45,11 @@ class ClaudeEpisodeGenerator:
         timeout: float = TIMEOUT_SECONDS,
         max_retries: int = MAX_RETRIES,
     ) -> None:
+        import anthropic  # 使うときに読み込む（理由はファイルの先頭）
+
         self._model = settings.anthropic_model
         self._effort = settings.ai_effort
+        self._api_error = anthropic.AnthropicError
         self._client = anthropic.Anthropic(
             api_key=settings.anthropic_api_key,
             base_url=base_url,
@@ -55,7 +60,7 @@ class ClaudeEpisodeGenerator:
     def generate(self, prompt: str) -> str:
         try:
             message = self._request(prompt)
-        except anthropic.AnthropicError as error:
+        except self._api_error as error:
             log_error("ai.request_failed", err=error, model=self._model)
             raise GenerationFailed("api_error") from error
 

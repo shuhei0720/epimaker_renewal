@@ -36,4 +36,7 @@ export X_CLIENT_SECRET=""
 (cd "$ROOT/frontend" && npm run build >/dev/null)
 cd "$ROOT/backend"
 PYTHONPATH="$ROOT/backend" uv run python "$ROOT/e2e/support/seed.py"
+# Claude の SDK は、最初の AI生成のときに読み込まれる。入れた直後（CI など）はバイトコードが無く、
+# 読み込みに数秒かかって画面の待ち時間を超えるおそれがあるので、ここで一度読み込んで作っておく
+uv run python -c "import anthropic"
 exec uv run uvicorn main:app --host 127.0.0.1 --port "${E2E_PORT}" --log-level warning

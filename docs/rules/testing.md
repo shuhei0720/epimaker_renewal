@@ -20,6 +20,7 @@ paths:
 | E2E | Playwright | `e2e/tests/` | `cd e2e && npm test` | 主要フロー・認可・状態遷移 |
 
 - 単体の置き場所は実装のパスを再現する（例：`backend/app/features/users/level.py` → `backend/tests/unit/features/users/test_level.py`）
+- 起動時に読み込むモジュールのように、同じプロセスでは確かめられないことは、別のプロセスを起動する単体テストで確かめてよい（DB・外部には接続しない。例：`backend/tests/unit/features/ai/test_claude_client.py`）
 - 結合テストは `TEST_DATABASE_URL`（名前が `_test` で終わるDB）に対して走る。それ以外のDBには接続しない
 - E2Eは実行前にシード投入とアプリ起動が要る（`npm test` が両方を行う）
 
