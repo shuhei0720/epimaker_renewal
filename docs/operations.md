@@ -88,36 +88,34 @@ Vercel のプロジェクトの Logs に、1行1件の JSON で出る。**Hobby 
 
 ## バックアップと復元
 
-自動のバックアップは無い。Neon の無料枠で戻せるのは**直近6時間まで**なので、定期的に手元へ書き出しておく。
+毎日 4:17（日本時間）ごろに、非公開リポジトリ [epimaker_backup](https://github.com/shuhei0720/epimaker_backup) の GitHub Actions が、
+データベースを書き出して90日間保存する。保存の前に、空のデータベースへ戻せることまで確かめている。
 プロフィール画像もデータベースに入っているので、これですべて保存される。
 
-### 書き出す
+- **取り出す**：`epimaker_backup` の Actions → 日付を選ぶ → Artifacts からダウンロードする（ZIP の中の `epimaker-backup.sql.gz`）
+- **今すぐ取る**：同じ画面の Run workflow（データベースの変更を反映する前など）
+- **失敗したとき**：GitHub からメールが届く。Actions の画面に理由が出る
 
-URLは、Neon の画面にある「直接接続」のもの。`pg_dump` と `psql` は、データベースと同じ PostgreSQL 16 のものを使う。
-
-```bash
-pg_dump --no-owner --no-acl "直接接続のURL" > ~/epimaker-backup.sql
-```
-
-会員のメールアドレスとパスワードのハッシュを含む。**このリポジトリ（公開）の中には保存しない。**
+会員のメールアドレスとパスワードのハッシュを含む。**公開リポジトリ（このリポジトリ）には置かず、`epimaker_backup` は公開に変えない。**
 
 ### 書き出したものから戻す
 
 書き出したあとの登録・投稿は失われる。
 
 1. Neon で、空のデータベースを新しく作る（動いているデータベースには上書きしない）
-2. 読み込む。途中で失敗したときは、何も入らずに止まる
+2. 読み込む（`psql` は、データベースと同じ PostgreSQL 16 のものを使う）。途中で失敗したときは、何も入らずに止まる
 
    ```bash
-   psql -v ON_ERROR_STOP=1 --single-transaction "新しいデータベースの直接接続のURL" < ~/epimaker-backup.sql
+   gunzip -c epimaker-backup.sql.gz | psql -v ON_ERROR_STOP=1 --single-transaction "新しいデータベースの直接接続のURL"
    ```
 
 3. Vercel の環境変数を3つとも替える：`DATABASE_URL`（プーラー経由）、`MIGRATION_DATABASE_URL`（直接接続）、`SECRET_KEY`（新しい乱数）
 4. Redeploy し、`/api/health` と、ログイン・投稿の表示を確かめる
+5. `epimaker_backup` のシークレット `BACKUP_DATABASE_URL` を、新しいデータベースのURLに替える（替えないと、古いほうのバックアップを取り続ける）
 
 ### 数時間以内の状態に戻す
 
-誤操作の直後なら、Neon の画面の Restore で、その直前の時刻に戻すほうが早い。**その時刻よりあとの登録・投稿は、すべて失われる。**
+誤操作の直後なら、Neon の画面の Restore で、その直前の時刻に戻すほうが早い（無料枠で戻せるのは直近6時間まで）。**その時刻よりあとの登録・投稿は、すべて失われる。**
 戻したら、すぐに `SECRET_KEY` を新しい乱数に替えて Redeploy する。
 
 ### 戻したあとに `SECRET_KEY` を必ず替える理由
@@ -134,7 +132,7 @@ pg_dump --no-owner --no-acl "直接接続のURL" > ~/epimaker-backup.sql
 | 変数 | 取り替えると起きること |
 | --- | --- |
 | `SECRET_KEY` | 全員がログアウトになり、送信済みの確認メールのリンクが無効になる（会員は再送できる） |
-| `DATABASE_URL` と `MIGRATION_DATABASE_URL` | 同じデータベースを指す2つなので、必ず一緒に替える |
+| `DATABASE_URL` と `MIGRATION_DATABASE_URL` | 同じデータベースを指す2つなので、必ず一緒に替える。`epimaker_backup` のシークレット `BACKUP_DATABASE_URL` も替える（替えないとバックアップが失敗する） |
 | `SMTP_PASSWORD`、`ANTHROPIC_API_KEY`、`GOOGLE_CLIENT_SECRET`、`LINE_CLIENT_SECRET` | 利用者への影響は無い |
 
 ## ドメインを変える
@@ -167,7 +165,7 @@ pg_dump --no-owner --no-acl "直接接続のURL" > ~/epimaker-backup.sql
 
 ## 定期点検（月に1回ほど）
 
-1. データベースを書き出す（上の「バックアップと復元」）
+1. `epimaker_backup` の Actions で、バックアップが毎日成功しているのを確かめる
 2. ライブラリに既知の脆弱性が無いか調べる
 
    ```bash
