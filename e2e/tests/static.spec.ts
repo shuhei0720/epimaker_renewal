@@ -85,6 +85,19 @@ test.describe("共通の部品", () => {
   });
 });
 
+test("ブラウザのタブに出すアイコンが、中身のある画像として返る（UI-07）", async ({ page, request }) => {
+  const response = await request.get("/favicon.ico");
+  expect(response.status()).toBe(200);
+  const icon = await response.body();
+  // ICO 形式の先頭4バイト。空のファイルや、代わりに返った HTML を見分ける
+  expect([...icon.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+  // 続く2バイトは、入っている画像の枚数
+  expect(icon.readUInt16LE(4)).toBeGreaterThan(0);
+
+  await page.goto("/");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/favicon.ico");
+});
+
 test("サイトマップ・マニフェスト・robots が返り、service worker は登録されない（UI-06・UI-07）", async ({ page, request }) => {
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.headers()["content-type"]).toContain("application/xml");
@@ -93,8 +106,10 @@ test("サイトマップ・マニフェスト・robots が返り、service worke
   const manifest = await request.get("/manifest.json");
   expect((await manifest.json()).name).toBe("EpiMaker");
 
-  const robots = await request.get("/robots.txt");
-  expect(await robots.text()).toContain("Allow: /");
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("Allow: /");
+  // サイトマップの場所は、完全なURLで書く決まり（相対パスだと検索エンジンに読まれない）
+  expect(robots).toMatch(/^Sitemap: https:\/\/[^/\s]+\/sitemap\.xml$/m);
 
   await page.goto("/");
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "AIを使ってエピソードトークが作れるサイト。");

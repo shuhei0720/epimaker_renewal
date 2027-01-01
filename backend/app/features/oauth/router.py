@@ -123,6 +123,6 @@ def handle_callback(
         return _failure(found, settings, "unexpected", next_path)
     response = RedirectResponse(f"{settings.app_origin}{next_path}", status_code=302)
     clear_state_cookie(response, settings)
-    # 旧サイトと同じく「ログイン状態を保持する」なしの扱いにする
+    # SNSログインには「記憶する」の選択肢が無いので、記憶なしの扱いにする
     start_session(response, settings, user, remember=False, now=now)
     return response

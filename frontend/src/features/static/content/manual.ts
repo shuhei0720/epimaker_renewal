@@ -1,4 +1,4 @@
-// 旧サイトのサイトの使い方の文面（一字一句そのまま）
+// サイトの使い方の文面（UI-04）
 import type { StaticDocument } from "./types.ts";
 
 export const MANUAL: StaticDocument = {

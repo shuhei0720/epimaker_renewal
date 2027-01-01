@@ -2,7 +2,7 @@ from app.features.auth.mails import password_reset_mail, verification_mail
 from app.features.users.mails import email_changed_notice
 
 
-def test_確認メールは旧サイトと同じ件名と文言とリンクを持つ() -> None:
+def test_確認メールは決まった件名と文言とリンクを持つ() -> None:
     mail = verification_mail(
         app_name="EpiMaker", to="a@example.com", url="https://x.example/verify?token=abc"
     )
@@ -23,7 +23,7 @@ def test_確認メールは旧サイトと同じ件名と文言とリンクを�
     assert 'href="https://x.example/verify?token=abc"' in (mail.html or "")
 
 
-def test_再設定メールは旧サイトと同じ件名と文言とリンクを持つ() -> None:
+def test_再設定メールは決まった件名と文言とリンクを持つ() -> None:
     mail = password_reset_mail(
         app_name="EpiMaker", to="a@example.com", url="https://x.example/reset-password/tok"
     )

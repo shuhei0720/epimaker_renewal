@@ -21,7 +21,7 @@ def test_管理者宛てと送信者宛ての2通を作る() -> None:
     assert to_admin.subject == to_sender.subject == "お問い合わせを受け付けました"
 
 
-def test_本文は旧サイトと同じ文言と入力内容を持つ() -> None:
+def test_本文は決まった文言と入力内容を持つ() -> None:
     for mail in mails():
         for phrase in (
             "お問い合わせ内容は次のとおりです。",

@@ -1,4 +1,4 @@
-// 旧サイトの利用規約の文面（一字一句そのまま）
+// 利用規約の文面（UI-05）。利用者への約束なので、言い回しだけの目的で書き換えない
 import type { StaticDocument } from "./types.ts";
 
 export const TERMS: StaticDocument = {

@@ -1,4 +1,4 @@
-"""Claude へ渡す指示文の組み立て（旧サイトの指示と同じ趣旨）。"""
+"""Claude へ渡す指示文の組み立て（AI-01）。"""
 
 from app.features.ai.schemas import AiEpisodeInput
 

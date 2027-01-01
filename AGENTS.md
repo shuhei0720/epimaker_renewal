@@ -1,7 +1,7 @@
 # EpiMaker
 
 AIと一緒にエピソードトークを作り、投稿・共有するWebサービス。本ファイルはAIコーディングエージェント向けの地図である。
-人間向けのセットアップ・デプロイ手順は `README.md` にある。
+人間向けの入口は `README.md`。本番の運用は `docs/operations.md`、新しい環境への公開手順は `docs/deployment.md` にある。
 
 ## 技術スタック
 
@@ -22,6 +22,7 @@ AIと一緒にエピソードトークを作り、投稿・共有するWebサー
 - `frontend/src/lib/` — 画面横断の共通処理・共通UI部品
 - `frontend/tests/unit/` — フロントの単体テスト（`src/` と同じ構成で置く）
 - `e2e/` — Playwright のE2Eテストとシードデータ
+- `docs/operations.md`・`docs/deployment.md` — 本番の運用手順と公開手順。環境変数・ログの名前・デプロイの動きを変えたら、ここも直す
 - `docs/requirements/` — 要件定義（何を作るかの出典）
 - `docs/rules/` — 開発ルール。作業前に下表の該当ファイルを読むこと
 - `.claude/plans/` — プランドキュメント（どう作るかの出典）

@@ -17,7 +17,7 @@ def test_ハッシュは平文を含まない() -> None:
     assert "correct horse" not in hash_password("correct horse", rounds=4)
 
 
-def test_旧サイト形式のハッシュも照合できる() -> None:
+def test_PHP形式のハッシュも照合できる() -> None:
     modern = bcrypt.hashpw(b"old-password", bcrypt.gensalt(4)).decode()
     laravel_style = "$2y$" + modern[4:]
     assert verify_password("old-password", laravel_style) is True

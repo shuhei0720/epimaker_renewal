@@ -120,7 +120,7 @@ Vercel の無料プランに1プロジェクトで載る構成にする。
 
 セッション
 
-- パスワードは bcrypt でハッシュ化する（旧サイトと同じ方式）。8文字以上・72バイト以下（bcrypt の上限。超えたら 422）
+- パスワードは bcrypt でハッシュ化する。8文字以上・72バイト以下（bcrypt の上限。超えたら 422）
 - セッションは署名付きトークン（HS256・`SECRET_KEY`）を `HttpOnly; SameSite=Lax; Path=/; Secure（本番）` の Cookie `epimaker_session` に入れる。中身は会員ID・`session_version`・期限。「記憶」あり=30日の永続Cookie、なし=期限24時間でブラウザを閉じるまで（Max-Age も Expires も付けない）
 - リクエストごとに DB から会員とロールを読む。会員がいない・`session_version` が違うときは 401（会員の削除やロールの変更がすぐ効く）
 - `session_version` を上げる操作：パスワードの変更・再設定、メールアドレスの変更（本人・管理者）、ログアウト。上げるときは DB 側で `+1` する（同時に2つの操作が来ても、片方の更新が消えない）。操作した本人の端末には新しい Cookie を出し直す（ログアウトを除く）
@@ -219,7 +219,7 @@ SNSログイン
 ### 3.8 フロントエンド
 
 - Vite + React + TypeScript + Tailwind CSS。ルーティングは React Router、サーバー状態は TanStack Query。外部のフォントやスクリプトは読み込まない
-- URL は旧サイトと同じ（UI-08）。メールのリンク先として `/verify-email/confirm?token=` と `/reset-password/{token}?email=` を持つ
+- URL は UI-08 のとおり。メールのリンク先として `/verify-email/confirm?token=` と `/reset-password/{token}?email=` を持つ
 - ログイン状態は `GET /api/auth/me` で取得し、ルートのガードで振り分ける
   - ゲスト専用（ログイン・登録・再設定）：ログイン済みなら `next`（なければ `/episode`）へ。ログイン・登録の直後の行き先もここだけが決める（純粋関数 `destinationAfterSignIn`）。登録の直後は、`next` が利用開始前でも開けるページであっても、必ず `/verify-email` へ移す（確認メールを送ったことを伝える）。ログインの直後は `next` へ移し、利用開始前かどうかは移った先のガードが見る（確認リンクを開けるように）
   - `/api/auth/me` の取得に失敗したときは、未ログインと決めつけず CM0-06 の画面を出す（ゲスト専用の画面でも同じ）。タブに戻ったときは必ず取り直す
@@ -243,14 +243,14 @@ SNSログイン
 - 表示用の計算は純粋関数に切り出して単体テストする：要約の連結、起承転結の反映、表示幅での省略、経過時間の表記、メダル、Xの共有URL、AI作成の付記、バッジ画像のパス、ページ番号の並び、`next` の検証
 - 経過時間は「N秒前・N分前・N時間前・N日前・N週間前・Nヶ月前・N年前」。60秒・60分・24時間・7日・30日・365日を境にし、月は30日、年は365日で数える。0秒と未来の時刻は「1秒前」
 - 日付は日本時間の「年/月/日」
-- 「サイトの使い方」「プライバシーポリシー」「利用規約」は旧サイトの文面を静的コンテンツとして持つ
-- 旧サイトの画像を `frontend/public/img/` に移す。既定のプロフィール画像は旧リポジトリに無いため新しく用意する
+- 「サイトの使い方」「プライバシーポリシー」「利用規約」の文面は静的コンテンツとして持つ（`frontend/src/features/static/content/`）
+- 画像は `frontend/public/img/` に置く
 - `frontend/index.html` に説明文・キーワード・ホーム画面追加用のメタ情報、`public/manifest.json`、`public/robots.txt` を置く
 
 ### 3.9 Vercel 構成
 
 - `vercel.json` の `services` で `frontend/`（Vite）と `backend/`（FastAPI、`main:app`、最大実行時間120秒）を宣言し、`/api/(.*)` と `/sitemap.xml` を backend へ、それ以外を frontend へ振り分ける。frontend には、未知のパスを `index.html` に流す書き換えと、セキュリティヘッダー（CSP・`frame-ancestors 'none'`・`nosniff`・`Referrer-Policy`）を付ける
-- プレビュー環境に本番の `DATABASE_URL` を登録しないことを README に書く
+- プレビュー環境に本番の `DATABASE_URL` を登録しないことを `docs/deployment.md` に書く
 
 ### 3.10 変更するファイル（すべて新規）
 
@@ -281,11 +281,11 @@ SNSログイン
 - `src/app/` — `router.tsx`、`AppLayout.tsx`（メニューとフッター）、`GuestLayout.tsx`、`guards.tsx`、`ErrorPages.tsx`
 - `src/lib/` — `apiClient.ts`、`queryClient.ts`、`useAuth.ts`（ログイン状態）、`useSubmit.ts`（送信と欄ごとのエラー）、`flash.tsx`（完了文言）、`describeError.ts`、`memberData.ts`、`relativeTime.ts`、`dates.ts`、`useNow.ts`、`pageNumbers.ts`、`recordId.ts`（URL の番号の読み取り）、`safeNext.ts`、`types.ts`、`ui/`（Pagination・PastLastPage・Avatar・Spinner・入力部品の FormField・FormError・TextField・URL を読む `usePageParam` と `useIdParam`）
 - `src/features/auth/`、`episodes/`、`comments/`、`users/`、`admin/`、`contact/`、`ai/`、`static/` — 画面・部品・`api.ts`（その機能の API 呼び出し）・`types.ts`・純粋関数。本人と管理者で共通のアカウント入力は `users/` に置く（`AccountFields.tsx`・`accountRules.ts`・`useAccountDraft.ts`）
-- `public/img/`、`public/manifest.json`、`public/robots.txt`
+- `public/img/`、`public/favicon.ico`、`public/manifest.json`、`public/robots.txt`
 
 その他
 - `e2e/` — `playwright.config.ts`、`ports.ts`（アプリと補助サーバーのポート）、`tests/*.spec.ts`、`tests/support.ts`（シードの読み取り・ログイン・メール取得などの補助）、`support/`（スタブサーバー・シード投入・起動スクリプト）、`seed-data.json`
-- `vercel.json`、`docker-compose.yml`、`.env.example`、`.github/workflows/ci.yml`、`README.md`
+- `vercel.json`、`docker-compose.yml`、`.env.example`、`.github/workflows/ci.yml`、`README.md`、`docs/operations.md`（本番の運用）、`docs/deployment.md`（公開の手順）
 
 ### 判断済みの論点
 
@@ -293,28 +293,28 @@ SNSログイン
 - セッションの端末ごとの失効は持たない。ログアウトやパスワード変更は、その会員の全端末に効く（C-02）
 - プロフィール画像はDBに保存し、APIから配信する（ストレージサービスを増やさない）。受け付けるのは 1MB（1,048,576バイト）までの JPEG・PNG・GIF・WebP。読み込みは上限＋1バイトで打ち切り、デコード前に画素数（1,600万画素まで）を確かめ、向きを補正し、最大512pxの WebP に作り直して保存する（位置情報などの付帯情報は残さない）。配信は `Content-Type: image/webp` 固定、`nosniff`、URLに `avatar_version` を付けて長期キャッシュ。画像は公開情報として、認証なしで配信する
 - いいねは episodes 機能が所有する（ランキングの並べ替えに必要で、単独では存在しないため）
-- 会員を削除しても、その人のいいねは数に残す（旧サイトと同じ）
-- 経験値は、旧サイトと同じく非公開のエピソードも含めて数える（PF-03）。他人の経験値の増え方から非公開の投稿の有無が推測できる点は、旧サイトと同じ仕様として受け入れる
+- 会員を削除しても、その人のいいねは数に残す（AD-04）
+- 経験値は、非公開のエピソードも含めて数える（PF-03）。他人の経験値の増え方から非公開の投稿の有無が推測できる点は受け入れる
 - 登録時のメールアドレス重複は、使いやすさのため 422 で知らせる（登録の有無が分かる点は受け入れる）
-- 確認メールのリンクは、ログインが必須なのでトークン単体では悪用できない。再設定リンクは旧サイトと同じURL形式（パスにトークン）を保ち、60分・1回限りで受け入れる
-- お問い合わせの送信者宛の控えには、旧サイトと同じく本文を載せる（CT-02）。踏み台化は、接続元・宛先・全体の回数制限と text/plain の併用で抑える
+- 確認メールのリンクは、ログインが必須なのでトークン単体では悪用できない。再設定リンクはパスにトークンを持つ形（UI-08）にし、60分・1回限りで受け入れる
+- お問い合わせの送信者宛の控えには本文を載せる（CT-02）。踏み台化は、接続元・宛先・全体の回数制限と text/plain の併用で抑える
 - 管理者が0人になるのは、2人の管理者が同時に互いのロールを外した場合だけ。そのときは `INITIAL_ADMIN_EMAIL` の会員が次のログインで管理者に戻る
 - `$2y$` 形式（旧サイトのハッシュ）の照合テストは、将来データを移す場合に備えた互換の確認として残す
 
-### 【要確認】（既定値で進め、後から変えられるようにしておく）
+### 決めたこと（運用しながら見直せる点）
 
-- AIモデルの既定は `claude-opus-5-6`。300文字の清書なので、費用を抑えるなら `claude-haiku-5-5` へ環境変数で変更できる（単価は約40分の1）。→ 本番は `claude-opus-5-6` のまま使う
-- AI生成の上限（1人20回/日、全体200回/日）は妥当か
+- AIモデルの既定は `claude-opus-5-6`。300文字の清書なので、費用を抑えるなら `claude-haiku-5-5` へ環境変数で変更できる（単価は約40分の1）。本番は `claude-opus-5-6` のまま使う
+- AI生成の上限は、1人20回/日、全体200回/日で運用する。利用の実績を見て、環境変数で変える
 - LINE ログインではメールアドレスを使わない（同じアドレスで登録済みでも別の会員になる）。旧サイトはメールアドレスで紐づけていた
-- お問い合わせの控えに本文を載せ続けるか（載せなければ踏み台化の余地がなくなる）
+- お問い合わせの控えには本文を載せる（CT-02）。迷惑メールの踏み台に使われるようなら、本文を載せない形に変える
 - 旧サイトのデータ移行は行わない（スコープ外）。必要なら別プランにする
-- Vercel の `services` はベータ機能。→ 本番（Hobby プラン）でこの構成が動いている。今後使えなくなった場合は 3.1 の逃げ道（backend がフロントも配信する）に切り替える
+- Vercel の `services` はベータ機能。本番（Hobby プラン）でこの構成が動いている。使えなくなった場合は 3.1 の逃げ道（backend がフロントも配信する）に切り替える
 
 ## 4. テスト影響範囲
 
 - 新規リポジトリのため、既存テストへの影響はない
 - 旧サイトのテスト（PHPUnit）は引き継がない。旧サイトの挙動は要件定義に書き起こし、それを出典に新しくテストを書く
-- Vercel 上での動作（NFR-01）は自動テストの対象外。デプロイ後の確認項目を README に書く
+- Vercel 上での動作（NFR-01）は自動テストの対象外。デプロイ後の確認項目を `docs/operations.md` に書く
 
 ## 5. 新規テストケース
 
@@ -421,7 +421,7 @@ E2E の対象外：SNSログインの実際の往復（外部プロバイダが�
 5. フロントの基盤（ルーティング・ガード・APIクライアント・レイアウト）と純粋関数（失敗するテスト → 実装）— このセッション
 6. フロントの各画面：失敗する E2E → 実装。旧サイトの文面を移すだけの静的ページ（使い方・プライバシーポリシー・利用規約）は安価なモデルのサブエージェントに委任し、それ以外はこのセッション
 7. 全テスト通過後、観点別レビュー3体（design-reviewer・edge-case-reviewer・security-reviewer）を並列で走らせ、P0/P1 を修正（3周以内）
-8. 実機確認（ブラウザで主要フローを通す）→ README（セットアップ・デプロイ・バックアップ・切り替え手順）・Vercel 設定・CI → コミット
+8. 実機確認（ブラウザで主要フローを通す）→ README と運用・公開の手順書・Vercel 設定・CI → コミット
 
 ## 7. コミット前テスト実行
 
@@ -435,6 +435,6 @@ E2E の対象外：SNSログインの実際の往復（外部プロバイダが�
 - アカウントの自己削除、退会
 - オフライン動作（service worker）
 - SNSログインで取得したプロフィール画像の取り込み
-- 管理画面でのお問い合わせ履歴の閲覧（旧サイトにも無い）
-- エラーの外部収集サービスとの連携、定期バックアップの自動化（README に手動の手順を書く）
-- Vercel プロジェクトの作成・環境変数の登録・各SNSの開発者コンソールでの設定・メール送信元ドメインの認証（手順を README に書く）
+- 管理画面でのお問い合わせ履歴の閲覧
+- エラーの外部収集サービスとの連携、定期バックアップの自動化（`docs/operations.md` に手動の手順を書く）
+- Vercel プロジェクトの作成・環境変数の登録・各SNSの開発者コンソールでの設定・メール送信元ドメインの認証（手順を `docs/deployment.md` に書く）

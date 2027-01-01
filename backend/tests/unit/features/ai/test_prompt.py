@@ -18,7 +18,7 @@ def test_入力した7項目がすべて指示文に入る() -> None:
         assert value in prompt
 
 
-def test_項目は旧サイトと同じ順番と区切りで並ぶ() -> None:
+def test_項目は決まった順番と区切りで並ぶ() -> None:
     prompt = build_prompt(AiEpisodeInput(**FULL))
     expected = (
         "去年の夏休みに地元の商店街で同級生の田中くんが巨大なスイカを転がしてしまった。"

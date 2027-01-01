@@ -1,4 +1,4 @@
-// 旧サイトのプライバシーポリシーの文面（一字一句そのまま）
+// プライバシーポリシーの文面（UI-05）。利用者への約束なので、言い回しだけの目的で書き換えない
 import type { StaticDocument } from "./types.ts";
 
 export const PRIVACY: StaticDocument = {

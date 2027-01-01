@@ -39,7 +39,7 @@ function Root() {
   );
 }
 
-// URL は旧サイトと同じ（UI-08）。メールのリンク先として /verify-email/confirm を足している
+// URL は UI-08 で決めている（共有済みのリンクが切れるので変えない）。メールのリンク先として /verify-email/confirm を足している
 export const router = createBrowserRouter([
   {
     element: <Root />,

@@ -3,7 +3,7 @@ import type { Kishotenketsu } from "./kishotenketsu.ts";
 
 type FieldDef<K extends string> = { name: K; label: string; example: string; detailLabel: string };
 
-// 5W1H1D（表示順＝要約の順）。文言は旧サイトと同じ
+// 5W1H1D（表示順＝要約の順）。文言の出典はこのファイル（EP-01）
 export const FIVE_W_FIELDS: FieldDef<keyof FiveWOneH>[] = [
   { name: "when_text", label: "1.いつ？", example: "小学校の掃除時間", detailLabel: "いつ？ : " },
   { name: "where_text", label: "2.どこで？", example: "教室で", detailLabel: "どこで？：" },

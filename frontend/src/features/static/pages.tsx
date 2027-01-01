@@ -5,7 +5,7 @@ import { PRIVACY } from "./content/privacy.ts";
 import { TERMS } from "./content/terms.ts";
 import { StaticDocumentView } from "./StaticDocumentView.tsx";
 
-// サイトの使い方（UI-04）。ゲストも見られる。各節は閉じた状態から始める（旧サイトと同じ）
+// サイトの使い方（UI-04）。ゲストも見られる。各節は閉じた状態から始める
 export function ManualPage() {
   return (
     <Page title={MANUAL.title}>

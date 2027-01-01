@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { episode, heading, stateOf, user } from "./support.ts";
 
-// UI-08：旧サイトと同じURLを直接開けること
+// UI-08：決められたURLを直接開けること
 
 test.describe("会員", () => {
   test.use({ storageState: stateOf("alice") });
